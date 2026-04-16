@@ -1,0 +1,1388 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>CareerAI – AI Career Guidance System</title>
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;1,9..40,300&display=swap" rel="stylesheet"/>
+<script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<style>
+:root{--bg:#222275;--surface:#161811;--card:#1f161e;--border:rgba(255,255,255,0.08);--border2:rgba(255,255,255,0.15);--text:#f0f0f8;--muted:#8888a8;--acc:#6c5ce7;--acc2:#a29bfe;--teal:#00cec9;--pink:#fd79a8;--gold:#fdcb6e;--green:#00b894;--red:#ff6b6b;--r:12px;--r2:20px;}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden}
+body::before{content:'';position:fixed;inset:0;background-image:linear-gradient(rgba(108,92,231,.04) 1px,transparent 1px),linear-gradient(90deg,rgba(108,92,231,.04) 1px,transparent 1px);background-size:40px 40px;pointer-events:none;z-index:0}
+#root{position:relative;z-index:1}
+@keyframes fadeUp{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.5}}
+@keyframes shimmer{0%{background-position:-200% 0}100%{background-position:200% 0}}
+@keyframes float{0%,100%{transform:translateY(0px)}50%{transform:translateY(-10px)}}
+@keyframes glow{0%,100%{box-shadow:0 0 20px rgba(108,92,231,.3)}50%{box-shadow:0 0 40px rgba(108,92,231,.6)}}
+@keyframes slideInLeft{from{opacity:0;transform:translateX(-30px)}to{opacity:1;transform:none}}
+@keyframes slideInRight{from{opacity:0;transform:translateX(30px)}to{opacity:1;transform:none}}
+@keyframes scaleIn{from{opacity:0;transform:scale(0.9)}to{opacity:1;transform:scale(1)}}
+.fade-up{animation:fadeUp .4s ease both}
+.fade-up:nth-child(1){animation-delay:.1s}
+.fade-up:nth-child(2){animation-delay:.2s}
+.fade-up:nth-child(3){animation-delay:.3s}
+.fade-up:nth-child(4){animation-delay:.4s}
+.fade-up:nth-child(5){animation-delay:.5s}
+.float{animation:float 3s ease-in-out infinite}
+.glow{animation:glow 2s ease-in-out infinite}
+.slide-in-left{animation:slideInLeft .6s ease both}
+.slide-in-right{animation:slideInRight .6s ease both}
+.scale-in{animation:scaleIn .5s ease both}
+.fade-up{animation:fadeUp .4s ease both}
+::-webkit-scrollbar{width:5px}::-webkit-scrollbar-track{background:var(--surface)}::-webkit-scrollbar-thumb{background:rgba(108,92,231,.4);border-radius:3px}
+input,select,textarea{font-family:inherit}
+</style>
+</head>
+<body><div id="root"></div>
+<script type="text/babel">
+const {useState,useEffect,useCallback,useRef} = React;
+const API = "http://localhost:5000/api";
+
+/* ─── API helper ─── */
+const http = {
+  get: (p, tok) => fetch(API+p, {headers: tok?{Authorization:`Bearer ${tok}`}:{}}).then(r=>r.json()),
+  post: (p, b, tok) => fetch(API+p, {method:"POST",headers:{"Content-Type":"application/json",...(tok?{Authorization:`Bearer ${tok}`}:{})},body:JSON.stringify(b)}).then(r=>r.json()),
+  put:  (p, b, tok) => fetch(API+p, {method:"PUT", headers:{"Content-Type":"application/json",...(tok?{Authorization:`Bearer ${tok}`}:{})},body:JSON.stringify(b)}).then(r=>r.json()),
+  del:  (p, tok)    => fetch(API+p, {method:"DELETE",headers:tok?{Authorization:`Bearer ${tok}`}:{}}).then(r=>r.json()),
+};
+
+/* ─── Shared UI ─── */
+const S = {
+  wrap:    {maxWidth:900,margin:"0 auto",padding:"2rem 1rem"},
+  card:    {background:"var(--card)",border:"1px solid var(--border)",borderRadius:"var(--r2)",padding:"1.5rem",marginBottom:"1rem"},
+  btnP:    {background:"linear-gradient(135deg,#6c5ce7,#5a4bd4)",color:"#fff",border:"none",padding:"13px 28px",borderRadius:100,fontSize:15,fontWeight:500,cursor:"pointer",fontFamily:"inherit",boxShadow:"0 8px 28px rgba(108,92,231,.32)",transition:"all .2s"},
+  btnS:    {background:"transparent",color:"var(--text)",border:"1px solid var(--border2)",padding:"10px 20px",borderRadius:100,fontSize:14,cursor:"pointer",fontFamily:"inherit",transition:"all .2s"},
+  btnDanger:{background:"transparent",color:"var(--red)",border:"1px solid rgba(255,107,107,.3)",padding:"8px 16px",borderRadius:100,fontSize:13,cursor:"pointer",fontFamily:"inherit",transition:"all .2s"},
+  input:   {width:"100%",padding:"12px 16px",background:"var(--surface)",border:"1px solid var(--border)",borderRadius:"var(--r)",color:"var(--text)",fontSize:14,fontFamily:"inherit",outline:"none",transition:"border .15s"},
+  tag:     {display:"inline-block",fontSize:11,fontWeight:500,padding:"4px 12px",borderRadius:100,background:"rgba(108,92,231,.15)",color:"var(--acc2)",margin:"2px"},
+  badge:   (c)=>({display:"inline-block",fontSize:11,fontWeight:600,padding:"3px 10px",borderRadius:100,background:`rgba(${c},0.15)`,color:`rgb(${c})`,margin:"2px"}),
+};
+
+function Spinner({s=40}){return <div style={{width:s,height:s,border:"3px solid rgba(108,92,231,.15)",borderTopColor:"var(--acc)",borderRadius:"50%",animation:"spin .9s linear infinite",margin:"0 auto"}}/>}
+function ProgressBar({v}){return <div style={{height:3,background:"var(--border)",borderRadius:2,overflow:"hidden",marginBottom:"2rem"}}><div style={{height:"100%",width:v+"%",background:"linear-gradient(90deg,var(--acc),var(--teal))",borderRadius:2,transition:"width .5s cubic-bezier(.4,0,.2,1)"}}/></div>}
+function StatBox({label,value,color}){return <div style={{background:"var(--surface)",borderRadius:"var(--r)",padding:"1rem",textAlign:"center",border:"1px solid var(--border)"}}><div style={{fontSize:11,color:"var(--muted)",textTransform:"uppercase",letterSpacing:".06em",marginBottom:6}}>{label}</div><div style={{fontSize:16,fontWeight:700,fontFamily:"'Syne',sans-serif",color:color||"var(--text)"}}>{value}</div></div>}
+
+/* ─── CONTEXT ─── */
+const AppCtx = React.createContext({});
+
+/* ═══════════════════════════════════════════════
+   HOME PAGE
+═══════════════════════════════════════════════ */
+function HomePage({onStart}){
+  const [stats,setStats]=useState(null);
+  const [careers,setCareers]=useState([]);
+  const [selectedCareer,setSelectedCareer]=useState(null);
+  const [currentTestimonial,setCurrentTestimonial]=useState(0);
+
+  useEffect(()=>{
+    http.get("/dashboard/stats").then(d=>setStats(d)).catch(()=>{});
+    http.get("/careers/").then(d=>setCareers(d.careers||[])).catch(()=>{});
+  },[]);
+
+  const testimonials=[
+    {name:"Sarah Chen",role:"Software Engineer",text:"CareerAI helped me transition from marketing to tech. The AI matching was spot-on and the mentor connections were invaluable.",rating:5},
+    {name:"Marcus Johnson",role:"Data Scientist",text:"The skill gap analysis showed me exactly what to learn. I landed my dream job within 3 months!",rating:5},
+    {name:"Priya Patel",role:"Product Manager",text:"The personality test revealed strengths I never knew I had. CareerAI completely changed my career trajectory.",rating:5},
+  ];
+
+  const feats=[
+    {ic:"🤖",t:"AI Matching Engine",d:"Advanced ML algorithms analyze your profile across 8 dimensions to find perfect career matches",color:"108,92,231"},
+    {ic:"🎯",t:"Skill Gap Analysis",d:"Get a detailed roadmap of skills you need to acquire for your target career",color:"253,121,168"},
+    {ic:"🗺️",t:"Career Roadmap",d:"Step-by-step personalized plans with timelines and milestones",color:"0,206,201"},
+    {ic:"👨‍💼",t:"Expert Mentors",d:"Connect with industry professionals who've walked your desired career path",color:"253,203,110"},
+    {ic:"🧠",t:"Personality Insights",d:"Discover your natural strengths and work preferences with scientific assessments",color:"108,92,231"},
+    {ic:"💬",t:"AI Assistant",d:"24/7 intelligent chatbot for instant career advice and guidance",color:"0,206,201"},
+    {ic:"🔖",t:"Smart Tracking",d:"Bookmark careers, compare salaries, and monitor your skill development progress",color:"253,121,168"},
+    {ic:"📄",t:"Career Resources",d:"Tailored resume templates, interview prep, and industry-specific tips",color:"253,203,110"},
+  ];
+
+  useEffect(()=>{
+    const interval=setInterval(()=>{setCurrentTestimonial(prev=>(prev+1)%testimonials.length);},4000);
+    return()=>clearInterval(interval);
+  },[testimonials.length]);
+
+  return(
+    <div className="fade-up" style={S.wrap}>
+      {/* Hero Section */}
+      <div style={{textAlign:"center",padding:"6rem 1rem 4rem",position:"relative",overflow:"hidden"}}>
+        {/* Background Elements */}
+        <div style={{position:"absolute",top:"20%",left:"10%",width:120,height:120,borderRadius:"50%",background:"radial-gradient(circle, rgba(108,92,231,0.1) 0%, transparent 70%)",animation:"pulse 3s ease-in-out infinite"}}></div>
+        <div style={{position:"absolute",top:"60%",right:"15%",width:80,height:80,borderRadius:"50%",background:"radial-gradient(circle, rgba(0,206,201,0.1) 0%, transparent 70%)",animation:"pulse 4s ease-in-out infinite"}}></div>
+        <div style={{position:"absolute",bottom:"20%",left:"20%",width:60,height:60,borderRadius:"50%",background:"radial-gradient(circle, rgba(253,121,168,0.1) 0%, transparent 70%)",animation:"pulse 5s ease-in-out infinite"}}></div>
+
+        <div style={{width:120,height:120,borderRadius:"50%",background:"linear-gradient(135deg,var(--acc),var(--teal))",display:"flex",alignItems:"center",justifyContent:"center",margin:"0 auto 2.5rem",fontSize:48,boxShadow:"0 0 100px rgba(108,92,231,.5)",position:"relative",zIndex:1,animation:"spin 20s linear infinite"}}>
+          <div style={{animation:"spin 3s linear infinite reverse"}}>🎯</div>
+        </div>
+        <h1 style={{fontFamily:"'Syne',sans-serif",fontSize:"clamp(32px,6vw,52px)",fontWeight:800,letterSpacing:"-.025em",lineHeight:1.1,marginBottom:"1.5rem",position:"relative",zIndex:1}}>
+          Discover Your <span style={{background:"linear-gradient(90deg,var(--acc2),var(--teal))",WebkitBackgroundClip:"text",WebkitTextFillColor:"transparent"}}>Perfect Career</span><br/>
+          <span style={{fontSize:"clamp(24px,4vw,36px)",fontWeight:600,color:"var(--muted)"}}>Powered by Advanced AI</span>
+        </h1>
+        <p style={{fontSize:18,color:"var(--muted)",maxWidth:600,margin:"0 auto 3rem",lineHeight:1.7,position:"relative",zIndex:1}}>
+          Take our intelligent 8-question assessment. Get AI-powered career recommendations, detailed skill gap analysis, mentor connections, and personalized development roadmaps—all in minutes.
+        </p>
+        <div style={{display:"flex",gap:16,justifyContent:"center",flexWrap:"wrap",position:"relative",zIndex:1}}>
+          <button style={{...S.btnP,padding:"16px 32px",fontSize:16,fontWeight:600,boxShadow:"0 12px 32px rgba(108,92,231,.4)"}} onClick={onStart} onMouseEnter={e=>{e.currentTarget.style.transform="translateY(-3px)";e.currentTarget.style.boxShadow="0 16px 40px rgba(108,92,231,.5)"}} onMouseLeave={e=>{e.currentTarget.style.transform="";e.currentTarget.style.boxShadow="0 12px 32px rgba(108,92,231,.4)"}}>
+            🚀 Start Free Assessment
+          </button>
+          <button style={{...S.btnS,padding:"14px 28px",fontSize:15}} onClick={()=>document.getElementById("explore").scrollIntoView({behavior:"smooth"})}>
+            Explore Careers ↓
+          </button>
+        </div>
+
+        {/* Trust Indicators */}
+        <div style={{display:"flex",alignItems:"center",justifyContent:"center",gap:24,marginTop:"3rem",flexWrap:"wrap",opacity:0.8}}>
+          <div style={{display:"flex",alignItems:"center",gap:8}}>
+            <div style={{color:"var(--green)",fontSize:16}}>✓</div>
+            <span style={{fontSize:14,color:"var(--muted)"}}>Free Assessment</span>
+          </div>
+          <div style={{display:"flex",alignItems:"center",gap:8}}>
+            <div style={{color:"var(--green)",fontSize:16}}>✓</div>
+            <span style={{fontSize:14,color:"var(--muted)"}}>AI-Powered</span>
+          </div>
+          <div style={{display:"flex",alignItems:"center",gap:8}}>
+            <div style={{color:"var(--green)",fontSize:16}}>✓</div>
+            <span style={{fontSize:14,color:"var(--muted)"}}>Expert Mentors</span>
+          </div>
+          <div style={{display:"flex",alignItems:"center",gap:8}}>
+            <div style={{color:"var(--green)",fontSize:16}}>✓</div>
+            <span style={{fontSize:14,color:"var(--muted)"}}>Personalized Plans</span>
+          </div>
+        </div>
+      </div>
+
+      {/* Stats Section */}
+      {stats && (
+        <div style={{background:"var(--surface)",borderRadius:"var(--r2)",padding:"2rem",marginBottom:"4rem",border:"1px solid var(--border)"}}>
+          <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(200px,1fr))",gap:20}}>
+            {[
+              {l:"Career Assessments",v:stats.total_quizzes||0,ic:"📊",color:"108,92,231"},
+              {l:"Career Paths",v:stats.total_careers||0,ic:"🎯",color:"0,206,201"},
+              {l:"Avg Match Score",v:(stats.avg_match_score||0)+"%",ic:"⭐",color:"253,203,110"},
+              {l:"Happy Users",v:stats.total_users||0,ic:"👥",color:"253,121,168"},
+            ].map((s,i)=>(
+              <div key={i} style={{textAlign:"center",padding:"1rem",background:`linear-gradient(135deg, rgba(${s.color},0.05), rgba(${s.color},0.02))`,borderRadius:"var(--r)",border:`1px solid rgba(${s.color},0.1)`}}>
+                <div style={{fontSize:28,marginBottom:8}}>{s.ic}</div>
+                <div style={{fontSize:24,fontWeight:800,fontFamily:"'Syne',sans-serif",color:`rgb(${s.color})`,marginBottom:4}}>{s.v}</div>
+                <div style={{fontSize:12,color:"var(--muted)",textTransform:"uppercase",letterSpacing:".05em"}}>{s.l}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Features Section */}
+      <div style={{marginBottom:"4rem"}}>
+        <div style={{textAlign:"center",marginBottom:"3rem"}}>
+          <h2 style={{fontFamily:"'Syne',sans-serif",fontSize:"clamp(24px,4vw,36px)",fontWeight:800,marginBottom:"1rem"}}>
+            Everything You Need for <span style={{background:"linear-gradient(90deg,var(--acc2),var(--teal))",WebkitBackgroundClip:"text",WebkitTextFillColor:"transparent"}}>Career Success</span>
+          </h2>
+          <p style={{fontSize:16,color:"var(--muted)",maxWidth:500,margin:"0 auto",lineHeight:1.6}}>
+            Our comprehensive platform combines cutting-edge AI with expert guidance to accelerate your career growth.
+          </p>
+        </div>
+        <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(280px,1fr))",gap:20}}>
+          {feats.map((f,i)=>(
+            <div key={i} style={{...S.card,padding:"2rem",textAlign:"center",transition:"all .3s ease",cursor:"pointer",border:`1px solid rgba(${f.color},0.1)`}} onMouseEnter={e=>{e.currentTarget.style.transform="translateY(-5px)";e.currentTarget.style.boxShadow=`0 12px 32px rgba(${f.color},0.15)`}} onMouseLeave={e=>{e.currentTarget.style.transform="";e.currentTarget.style.boxShadow=""}}>
+              <div style={{width:64,height:64,borderRadius:"var(--r)",background:`linear-gradient(135deg, rgba(${f.color},0.1), rgba(${f.color},0.05))`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:28,margin:"0 auto 1.5rem",boxShadow:`0 8px 24px rgba(${f.color},0.2)`}}>{f.ic}</div>
+              <div style={{fontSize:16,fontWeight:700,fontFamily:"'Syne',sans-serif",marginBottom:8,color:`rgb(${f.color})`}}>{f.t}</div>
+              <div style={{fontSize:14,color:"var(--muted)",lineHeight:1.6}}>{f.d}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Testimonials Section */}
+      <div style={{background:"var(--surface)",borderRadius:"var(--r2)",padding:"3rem 2rem",marginBottom:"4rem",border:"1px solid var(--border)",textAlign:"center"}}>
+        <h3 style={{fontFamily:"'Syne',sans-serif",fontSize:24,fontWeight:700,marginBottom:"2rem"}}>What Our Users Say</h3>
+        <div style={{maxWidth:600,margin:"0 auto"}}>
+          <div style={{fontSize:16,lineHeight:1.7,marginBottom:"1.5rem",color:"var(--text)",minHeight:80}}>
+            "{testimonials[currentTestimonial].text}"
+          </div>
+          <div style={{display:"flex",alignItems:"center",justifyContent:"center",gap:8,marginBottom:"1rem"}}>
+            {[...Array(testimonials[currentTestimonial].rating)].map((_,i)=>(
+              <span key={i} style={{color:"var(--gold)",fontSize:16}}>⭐</span>
+            ))}
+          </div>
+          <div style={{fontSize:14,fontWeight:600,color:"var(--acc2)"}}>{testimonials[currentTestimonial].name}</div>
+          <div style={{fontSize:13,color:"var(--muted)"}}>{testimonials[currentTestimonial].role}</div>
+        </div>
+        <div style={{display:"flex",justifyContent:"center",gap:8,marginTop:"2rem"}}>
+          {testimonials.map((_,i)=>(
+            <div key={i} style={{width:8,height:8,borderRadius:"50%",background:i===currentTestimonial?"var(--acc)":"var(--border)",cursor:"pointer",transition:"all .2s"}} onClick={()=>setCurrentTestimonial(i)}></div>
+          ))}
+        </div>
+      </div>
+
+      {/* Career Explore */}
+      <div id="explore" style={{marginBottom:"4rem"}}>
+        <div style={{textAlign:"center",marginBottom:"3rem"}}>
+          <h2 style={{fontFamily:"'Syne',sans-serif",fontSize:"clamp(24px,4vw,36px)",fontWeight:800,marginBottom:"1rem"}}>
+            Explore <span style={{background:"linear-gradient(90deg,var(--acc2),var(--teal))",WebkitBackgroundClip:"text",WebkitTextFillColor:"transparent"}}>Popular Careers</span>
+          </h2>
+          <p style={{fontSize:16,color:"var(--muted)",maxWidth:500,margin:"0 auto",lineHeight:1.6}}>
+            Browse through our curated collection of high-demand career paths and see detailed insights for each one.
+          </p>
+        </div>
+        <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(180px,1fr))",gap:16,marginBottom:selectedCareer?"3rem":"0"}}>
+          {careers.slice(0,8).map((c,i)=>(
+            <div key={i} style={{...S.card,padding:"1.5rem",textAlign:"center",cursor:"pointer",transition:"all .3s",transform:selectedCareer?.id===c.id?"scale(1.05)":"scale(1)",border:selectedCareer?.id===c.id?"2px solid var(--acc)":"1px solid var(--border)"}} onClick={()=>setSelectedCareer(c)} onMouseEnter={e=>{e.currentTarget.style.transform="scale(1.02)";e.currentTarget.style.boxShadow="0 8px 24px rgba(108,92,231,.15)"}} onMouseLeave={e=>{e.currentTarget.style.transform=selectedCareer?.id===c.id?"scale(1.05)":"scale(1)";e.currentTarget.style.boxShadow=""}}>
+              <div style={{fontSize:32,marginBottom:12}}>{c.icon}</div>
+              <div style={{fontSize:14,fontWeight:700,marginBottom:6,fontFamily:"'Syne',sans-serif"}}>{c.name}</div>
+              <div style={{fontSize:13,color:"var(--muted)",marginBottom:8}}>{c.salary_range}</div>
+              <div style={{display:"flex",alignItems:"center",justifyContent:"center",gap:6}}>
+                <span style={{...S.badge("0,206,201"),fontSize:10}}>{c.demand_level}</span>
+                <span style={{fontSize:12,color:"var(--muted)"}}>•</span>
+                <span style={{fontSize:12,color:"var(--muted)"}}>{c.work_type}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* Career Detail View */}
+        {selectedCareer&&(
+          <div style={{...S.card,padding:0,overflow:"hidden",boxShadow:"0 12px 40px rgba(0,0,0,.1)"}}>
+            <div style={{padding:"2rem",borderBottom:"1px solid var(--border)",display:"flex",alignItems:"center",justifyContent:"space-between",background:"linear-gradient(135deg, rgba(108,92,231,0.02), rgba(0,206,201,0.02))"}}>
+              <div style={{display:"flex",alignItems:"center",gap:20}}>
+                <div style={{fontSize:48}}>{selectedCareer.icon}</div>
+                <div>
+                  <div style={{fontFamily:"'Syne',sans-serif",fontSize:24,fontWeight:800,marginBottom:4}}>{selectedCareer.name}</div>
+                  <div style={{fontSize:14,color:"var(--muted)"}}>{selectedCareer.salary_range} • {selectedCareer.degree_needed} • {selectedCareer.work_type}</div>
+                </div>
+              </div>
+              <button style={{...S.btnP,padding:"12px 24px",fontSize:14}} onClick={()=>window.open(`https://www.linkedin.com/jobs/search/?keywords=${encodeURIComponent(selectedCareer.name)}`,"_blank")}>Find Jobs ↗</button>
+            </div>
+            <div style={{padding:"2rem"}}>
+              <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(140px,1fr))",gap:16,marginBottom:"2rem"}}>
+                <StatBox label="Salary Range" value={selectedCareer.salary_range}/>
+                <StatBox label="Job Growth" value={selectedCareer.job_growth}/>
+                <StatBox label="Demand Level" value={selectedCareer.demand_level}/>
+                <StatBox label="Work Type" value={selectedCareer.work_type}/>
+                <StatBox label="Degree Required" value={selectedCareer.degree_needed}/>
+                <StatBox label="Experience" value={selectedCareer.avg_years_exp+"+ yrs"}/>
+              </div>
+              <p style={{fontSize:15,color:"var(--muted)",lineHeight:1.7,marginBottom:"2rem"}}>{selectedCareer.description}</p>
+
+              <div style={{marginBottom:"2rem"}}>
+                <div style={{fontSize:15,fontWeight:700,marginBottom:12,fontFamily:"'Syne',sans-serif"}}>🔧 Key Skills Required</div>
+                <div style={{display:"flex",flexWrap:"wrap",gap:10}}>{(selectedCareer.skills||[]).map((s,i)=><span key={i} style={{...S.tag,background:"rgba(108,92,231,.1)",color:"var(--acc2)"}}>{s}</span>)}</div>
+              </div>
+
+              {(selectedCareer.roadmap||[]).length>0&&<div style={{marginBottom:"2rem"}}>
+                <div style={{fontSize:15,fontWeight:700,marginBottom:12,fontFamily:"'Syne',sans-serif"}}>🗺️ Career Roadmap</div>
+                {selectedCareer.roadmap.slice(0,4).map((r,i)=>(
+                  <div key={i} style={{display:"flex",gap:16,marginBottom:"1rem",alignItems:"flex-start"}}>
+                    <div style={{width:32,height:32,borderRadius:"50%",background:"linear-gradient(135deg,var(--acc),var(--teal))",display:"flex",alignItems:"center",justifyContent:"center",fontSize:12,fontWeight:700,color:"#fff",flexShrink:0,fontFamily:"'Syne',sans-serif"}}>{i+1}</div>
+                    <div style={{flex:1,paddingTop:4}}>
+                      <div style={{fontSize:14,fontWeight:600,fontFamily:"'Syne',sans-serif",marginBottom:4}}>{r.title}</div>
+                      <div style={{fontSize:13,color:"var(--muted)",lineHeight:1.5}}>{r.desc}</div>
+                    </div>
+                  </div>
+                ))}
+              </div>}
+
+              <div style={{marginBottom:"2rem"}}>
+                <div style={{fontSize:15,fontWeight:700,marginBottom:12,fontFamily:"'Syne',sans-serif"}}>🏢 Top Hiring Companies</div>
+                <div style={{display:"flex",flexWrap:"wrap",gap:10}}>{(selectedCareer.top_companies||[]).map((co,i)=><span key={i} style={{...S.tag,background:"rgba(0,206,201,.1)",color:"var(--teal)"}}>{co}</span>)}</div>
+              </div>
+
+              <button style={{...S.btnS,width:"auto",marginTop:12}} onClick={()=>setSelectedCareer(null)}>← Close Details</button>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* CTA Section */}
+      <div style={{background:"linear-gradient(135deg, rgba(108,92,231,0.05), rgba(0,206,201,0.05))",borderRadius:"var(--r2)",padding:"4rem 2rem",textAlign:"center",border:"1px solid var(--border)"}}>
+        <h2 style={{fontFamily:"'Syne',sans-serif",fontSize:"clamp(24px,4vw,36px)",fontWeight:800,marginBottom:"1rem"}}>
+          Ready to Transform Your <span style={{background:"linear-gradient(90deg,var(--acc2),var(--teal))",WebkitBackgroundClip:"text",WebkitTextFillColor:"transparent"}}>Career?</span>
+        </h2>
+        <p style={{fontSize:16,color:"var(--muted)",maxWidth:500,margin:"0 auto 2.5rem",lineHeight:1.6}}>
+          Join thousands of professionals who've discovered their perfect career path with CareerAI. Your future self will thank you.
+        </p>
+        <button style={{...S.btnP,padding:"16px 32px",fontSize:16,fontWeight:600,boxShadow:"0 12px 32px rgba(108,92,231,.4)"}} onClick={onStart} onMouseEnter={e=>{e.currentTarget.style.transform="translateY(-3px)";e.currentTarget.style.boxShadow="0 16px 40px rgba(108,92,231,.5)"}} onMouseLeave={e=>{e.currentTarget.style.transform="";e.currentTarget.style.boxShadow="0 12px 32px rgba(108,92,231,.4)"}}>
+          🚀 Start Your Journey Now
+        </button>
+      </div>
+    </div>
+  );
+}
+
+const PERSONALITY_QUESTIONS=[
+  {id:"p1",question:"When you face a problem, you usually:",options:[
+    {label:"Analyze facts and data",value:"analytical"},
+    {label:"Brainstorm creative solutions",value:"creative"},
+    {label:"Ask how it affects others",value:"supportive"},
+    {label:"Look for a high-impact outcome",value:"entrepreneurial"},
+  ]},
+  {id:"p2",question:"Your ideal project is:",options:[
+    {label:"A research task with measurable results",value:"analytical"},
+    {label:"A design sprint or campaign",value:"creative"},
+    {label:"A mentorship or training program",value:"supportive"},
+    {label:"A startup or business launch",value:"entrepreneurial"},
+  ]},
+  {id:"p3",question:"You feel most energized when:",options:[
+    {label:"Solving a complex challenge",value:"analytical"},
+    {label:"Creating something new",value:"creative"},
+    {label:"Helping others succeed",value:"supportive"},
+    {label:"Taking the lead on a bold idea",value:"entrepreneurial"},
+  ]},
+  {id:"p4",question:"Your communication style is:",options:[
+    {label:"Precise and logical",value:"analytical"},
+    {label:"Expressive and imaginative",value:"creative"},
+    {label:"Warm and collaborative",value:"supportive"},
+    {label:"Direct and persuasive",value:"entrepreneurial"},
+  ]},
+  {id:"p5",question:"In a team, you naturally become the one who:",options:[
+    {label:"Researches and validates ideas",value:"analytical"},
+    {label:"Designs the vision and story",value:"creative"},
+    {label:"Supports and connects people",value:"supportive"},
+    {label:"Drives results and decisions",value:"entrepreneurial"},
+  ]},
+];
+
+const PERSONALITY_TYPES={
+  analytical:{title:"Analytical Strategist",desc:"You thrive on logic, data, and structure. Careers like data science, engineering, product strategy, or research suit your style."},
+  creative:{title:"Creative Innovator",desc:"You shine when you can invent, design, and tell stories. Roles in design, marketing, content creation, or product design fit you well."},
+  supportive:{title:"Supportive Connector",desc:"You are motivated by people, coaching, and impact. Careers in mentoring, teaching, HR, counseling, or customer success are great options."},
+  entrepreneurial:{title:"Entrepreneurial Driver",desc:"You prefer fast-paced work, leadership, and bold results. Paths like product management, business development, or startup leadership suit you."},
+};
+
+function PersonalityPage(){
+  const [answers,setAnswers]=useState({});
+  const [result,setResult]=useState(null);
+  const [error,setError]=useState("");
+
+  const choose=(qid,v)=>setAnswers(p=>({...p,[qid]:v}));
+  const submit=()=>{
+    if(PERSONALITY_QUESTIONS.some(q=>!answers[q.id])){setError("Please answer all questions.");return;}
+    const tally=PERSONALITY_QUESTIONS.reduce((acc,q)=>{const t=answers[q.id];acc[t]=(acc[t]||0)+1;return acc;},{});
+    const top=Object.keys(tally).sort((a,b)=>tally[b]-tally[a])[0];
+    setResult({type:top,...PERSONALITY_TYPES[top]});
+    setError("");
+  };
+
+  return(
+    <div className="fade-up" style={S.wrap}>
+      <h2 style={{fontFamily:"'Syne',sans-serif",fontSize:26,fontWeight:800,marginBottom:"1.25rem"}}>Personality Test</h2>
+      <p style={{fontSize:14,color:"var(--muted)",marginBottom:"1.5rem",maxWidth:700}}>Answer five quick questions to uncover your strongest career personality profile and see which roles fit your natural style.</p>
+      {PERSONALITY_QUESTIONS.map((q,i)=>(
+        <div key={q.id} style={{...S.card,padding:"1.5rem",marginBottom:"1rem"}}>
+          <div style={{fontSize:15,fontWeight:600,marginBottom:12}}>{i+1}. {q.question}</div>
+          <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(180px,1fr))",gap:10}}>
+            {q.options.map(o=>{
+              const active=answers[q.id]===o.value;
+              return(
+                <button key={o.value} onClick={()=>choose(q.id,o.value)} style={{padding:"12px 14px",borderRadius:12,border:active?"1px solid var(--acc)":"1px solid var(--border)",background:active?"rgba(108,92,231,.12)":"var(--surface)",color:"var(--text)",textAlign:"left",cursor:"pointer",fontFamily:"inherit"}}>{o.label}</button>
+              );
+            })}
+          </div>
+        </div>
+      ))}
+      {error && <div style={{color:"var(--red)",marginBottom:"1rem"}}>{error}</div>}
+      <div style={{display:"flex",gap:12,flexWrap:"wrap"}}>
+        <button style={S.btnP} onClick={submit}>Get My Personality Profile</button>
+        <button style={S.btnS} onClick={()=>{setAnswers({});setResult(null);setError("");}}>Reset</button>
+      </div>
+      {result && <div style={{...S.card,marginTop:"1.5rem"}}>
+        <div style={{fontSize:18,fontWeight:700,marginBottom:8}}>{result.title}</div>
+        <div style={{fontSize:14,color:"var(--muted)",lineHeight:1.7}}>{result.desc}</div>
+        <div style={{marginTop:"1rem",display:"flex",gap:10,flexWrap:"wrap"}}>
+          <button style={S.btnP} onClick={()=>window.alert("Use this profile to guide your career choices or compare to our career matches.")}>Use this result</button>
+        </div>
+      </div>}
+    </div>
+  );
+}
+
+function ChatbotPage(){
+  const [messages,setMessages]=useState([{role:"assistant",text:"Hi! I'm your CareerAI assistant. Ask me about career paths, skills, mentors, or personality tests."}]);
+  const [input,setInput]=useState("");
+  const [loading,setLoading]=useState(false);
+
+  const send=async()=>{
+    if(!input.trim()) return;
+    const userText=input.trim();
+    const next=[...messages,{role:"user",text:userText}];
+    setMessages(next);
+    setInput("");
+    setLoading(true);
+    try{
+      const res=await http.post("/chatbot/message",{message:userText});
+      setMessages(prev=>[...prev,{role:"assistant",text:res.reply||"Sorry, I couldn't answer that."}]);
+    }catch(e){
+      setMessages(prev=>[...prev,{role:"assistant",text:"The chatbot service is unavailable right now. Please try again later."}]);
+    }
+    setLoading(false);
+  };
+
+  return(
+    <div className="fade-up" style={S.wrap}>
+      <h2 style={{fontFamily:"'Syne',sans-serif",fontSize:26,fontWeight:800,marginBottom:"1.25rem"}}>Chatbot Assistant</h2>
+      <p style={{fontSize:14,color:"var(--muted)",marginBottom:"1.5rem",maxWidth:700}}>Get instant answers about careers, skills, study plans, or the personality test. Type your question below.</p>
+      <div style={{...S.card,padding:0,display:"flex",flexDirection:"column",gap:0,maxWidth:900}}>
+        <div style={{padding:"1rem",display:"flex",flexDirection:"column",gap:10,maxHeight:420,overflowY:"auto"}}>
+          {messages.map((m,i)=>(
+            <div key={i} style={{alignSelf:m.role==="user"?"flex-end":"flex-start",maxWidth:"85%",background:m.role==="user"?"rgba(108,92,231,.15)":"rgba(255,255,255,.05)",color:"var(--text)",borderRadius:14,padding:"10px 14px",fontSize:14,whiteSpace:"pre-wrap"}}>
+              <strong style={{display:"block",fontSize:12,color:"var(--muted)",marginBottom:4}}>{m.role==="user"?"You":"Assistant"}</strong>
+              {m.text}
+            </div>
+          ))}
+        </div>
+        <div style={{padding:"1rem",borderTop:"1px solid var(--border)",display:"flex",gap:10,alignItems:"center",flexWrap:"wrap"}}>
+          <input value={input} onChange={e=>setInput(e.target.value)} onKeyDown={e=>e.key==="Enter"&&send()} placeholder="Ask me anything about your career" style={{...S.input,flex:1,minWidth:0}}/>
+          <button style={S.btnP} onClick={send} disabled={loading}>{loading?"Sending...":"Send"}</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ═══════════════════════════════════════════════
+   AUTH PAGE
+═══════════════════════════════════════════════ */
+function AuthPage({onComplete}){
+  const [mode,setMode]=useState("register");
+  const [form,setForm]=useState({name:"",email:"",password:"",education:"ug"});
+  const [loading,setLoading]=useState(false);
+  const [err,setErr]=useState("");
+  const set=k=>e=>setForm(p=>({...p,[k]:e.target.value}));
+
+  const submit=async()=>{
+    if(!form.email){setErr("Email is required");return}
+    setLoading(true);setErr("");
+    try{
+      const endpoint=mode==="register"?"/auth/register":"/auth/login";
+      const payload=mode==="register"?{...form}:{email:form.email,password:form.password};
+      const res=await http.post(endpoint,payload);
+      if(res.token) onComplete(res.token,res.user);
+      else setErr(res.error||"Failed");
+    }catch(e){setErr("Server not reachable. Running in demo mode.");onComplete(null,{id:null,name:form.name||"Demo User",email:form.email});}
+    setLoading(false);
+  };
+
+  return(
+    <div className="fade-up" style={{...S.wrap,maxWidth:480}}>
+      <div style={{textAlign:"center",marginBottom:"2rem",paddingTop:"3rem"}}>
+        <div style={{fontSize:40,marginBottom:"1rem"}}>👤</div>
+        <h2 style={{fontFamily:"'Syne',sans-serif",fontSize:26,fontWeight:800,marginBottom:".5rem"}}>
+          {mode==="register"?"Create your account":"Welcome back"}
+        </h2>
+        <p style={{color:"var(--muted)",fontSize:14}}>Save results and track your career journey</p>
+      </div>
+      <div style={S.card}>
+        {mode==="register"&&<div style={{marginBottom:"1rem"}}>
+          <label style={{fontSize:13,color:"var(--muted)",display:"block",marginBottom:6}}>Full name</label>
+          <input style={S.input} placeholder="e.g. Rahul Sharma" value={form.name} onChange={set("name")}/>
+        </div>}
+        <div style={{marginBottom:"1rem"}}>
+          <label style={{fontSize:13,color:"var(--muted)",display:"block",marginBottom:6}}>Email address</label>
+          <input style={S.input} type="email" placeholder="your@email.com" value={form.email} onChange={set("email")} onKeyDown={e=>e.key==="Enter"&&submit()}/>
+        </div>
+        <div style={{marginBottom:mode==="register"?"1rem":"1.5rem"}}>
+          <label style={{fontSize:13,color:"var(--muted)",display:"block",marginBottom:6}}>Password</label>
+          <input style={S.input} type="password" placeholder="••••••••" value={form.password} onChange={set("password")} onKeyDown={e=>e.key==="Enter"&&submit()}/>
+        </div>
+        {mode==="register"&&<div style={{marginBottom:"1.5rem"}}>
+          <label style={{fontSize:13,color:"var(--muted)",display:"block",marginBottom:6}}>Education level</label>
+          <select style={{...S.input}} value={form.education} onChange={set("education")}>
+            <option value="school">10th / 12th – School</option>
+            <option value="diploma">Diploma / Polytechnic</option>
+            <option value="be">Bachelor of Engineering (B.E)</option>
+            <option value="ug">Under Graduate (B.Tech / B.Sc / BA)</option>
+            <option value="pg">Post Graduate (MBA / M.Tech / M.Sc)</option>
+          </select>
+        </div>}
+        {err&&<div style={{fontSize:13,color:"var(--pink)",marginBottom:"1rem",padding:"10px 14px",background:"rgba(253,121,168,.08)",borderRadius:"var(--r)"}}>{err}</div>}
+        <button style={{...S.btnP,width:"100%"}} onClick={submit} disabled={loading}>
+          {loading?"Please wait…":(mode==="register"?"Create Account →":"Sign In →")}
+        </button>
+        <div style={{textAlign:"center",marginTop:"1rem",display:"flex",justifyContent:"center",gap:8,flexWrap:"wrap"}}>
+          <button style={{background:"none",border:"none",color:"var(--muted)",fontSize:13,cursor:"pointer",fontFamily:"inherit"}} onClick={()=>{setMode(m=>m==="register"?"login":"register");setErr("")}}>
+            {mode==="register"?"Already have an account? Sign in":"Don't have an account? Register"}
+          </button>
+          <span style={{color:"var(--border2)"}}>·</span>
+          <button style={{background:"none",border:"none",color:"var(--muted)",fontSize:13,cursor:"pointer",fontFamily:"inherit"}} onClick={()=>onComplete(null,{id:null,name:"Guest",email:""})}>
+            Continue as guest
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ═══════════════════════════════════════════════
+   QUIZ PAGE
+═══════════════════════════════════════════════ */
+function QuizPage({user,token,onComplete}){
+  const [questions,setQuestions]=useState([]);
+  const [current,setCurrent]=useState(0);
+  const [answers,setAnswers]=useState({});
+  const [skills,setSkills]=useState("");
+  const [loading,setLoading]=useState(true);
+  const [submitting,setSubmitting]=useState(false);
+  const [direction,setDirection]=useState(1);
+
+  useEffect(()=>{
+    http.get("/quiz/questions").then(d=>{setQuestions(d.questions||[]);setLoading(false);}).catch(()=>setLoading(false));
+  },[]);
+
+  const pick=(qid,val)=>setAnswers(p=>({...p,[qid]:val}));
+  const next=()=>{setDirection(1);setCurrent(c=>c+1);};
+  const prev=()=>{setDirection(-1);setCurrent(c=>c-1);};
+
+  const submit=async()=>{
+    setSubmitting(true);
+    const userSkills=skills.split(",").map(s=>s.trim()).filter(Boolean);
+    try{
+      const res=await http.post("/quiz/submit",{answers,user_id:user?.id,user_skills:userSkills},token);
+      onComplete(res);
+    }catch(e){alert("Could not reach server. Please ensure backend is running on port 5000.");setSubmitting(false);}
+  };
+
+  if(loading) return <div style={{textAlign:"center",padding:"5rem"}}><Spinner/></div>;
+  if(submitting) return(
+    <div className="fade-up" style={{textAlign:"center",padding:"6rem 1rem"}}>
+      <Spinner s={56}/>
+      <h2 style={{fontFamily:"'Syne',sans-serif",fontSize:22,fontWeight:800,marginTop:"1.5rem",marginBottom:".5rem"}}>Analyzing your profile…</h2>
+      <p style={{color:"var(--muted)",fontSize:14,marginBottom:"2rem"}}>AI is processing your answers and matching careers</p>
+      <div style={{display:"flex",flexDirection:"column",gap:8,maxWidth:280,margin:"0 auto"}}>
+        {["✦ Running ML matching engine…","✦ Computing skill gaps…","✦ Generating personalized roadmaps…","✦ Finding mentor matches…"].map((s,i)=>(
+          <div key={i} style={{fontSize:13,color:"var(--muted)",animation:`pulse 1.5s ease ${i*.4}s infinite`}}>{s}</div>
+        ))}
+      </div>
+    </div>
+  );
+
+  const isLast=current===questions.length;
+  const pct=Math.round((current/questions.length)*100);
+  const q=questions[current];
+
+  return(
+    <div className="fade-up" style={S.wrap}>
+      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:"1.5rem"}}>
+        <span style={{fontSize:13,color:"var(--muted)",fontFamily:"'Syne',sans-serif",textTransform:"uppercase",letterSpacing:".04em"}}>
+          {isLast?"Final step":(`Question ${current+1} of ${questions.length}`)}
+        </span>
+        <span style={{fontSize:13,color:"var(--muted)"}}>{pct}% complete</span>
+      </div>
+      <ProgressBar v={pct}/>
+
+      {!isLast&&q&&(
+        <div style={S.card}>
+          <div style={{fontSize:12,color:"var(--acc2)",fontWeight:600,textTransform:"uppercase",letterSpacing:".08em",marginBottom:".75rem"}}>
+            Question {current+1}
+          </div>
+          <h2 style={{fontFamily:"'Syne',sans-serif",fontSize:21,fontWeight:700,marginBottom:"1.75rem",lineHeight:1.35}}>{q.question}</h2>
+          <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}>
+            {q.options.map((opt,i)=>{
+              const sel=answers[q.id]===opt.value;
+              return(
+                <button key={i} onClick={()=>pick(q.id,opt.value)} style={{
+                  background:sel?"rgba(108,92,231,.12)":"var(--surface)",
+                  border:sel?"1.5px solid var(--acc)":"1.5px solid var(--border)",
+                  borderRadius:"var(--r)",padding:"16px",textAlign:"left",cursor:"pointer",
+                  color:"var(--text)",fontFamily:"inherit",transition:"all .15s",
+                }}>
+                  <span style={{fontSize:22,marginBottom:8,display:"block"}}>{opt.icon}</span>
+                  <span style={{fontSize:14,fontWeight:500,display:"block",marginBottom:3}}>{opt.label}</span>
+                  <span style={{fontSize:12,color:"var(--muted)",display:"block"}}>{opt.sub}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {isLast&&(
+        <div style={S.card}>
+          <div style={{fontSize:12,color:"var(--acc2)",fontWeight:600,textTransform:"uppercase",letterSpacing:".08em",marginBottom:".75rem"}}>Final step – optional</div>
+          <h2 style={{fontFamily:"'Syne',sans-serif",fontSize:20,fontWeight:700,marginBottom:.75+"rem",lineHeight:1.35}}>What skills do you already have?</h2>
+          <p style={{fontSize:14,color:"var(--muted)",marginBottom:"1.25rem",lineHeight:1.6}}>
+            This helps us show your skill gap for each career. Type your skills separated by commas, or skip.
+          </p>
+          <input style={S.input} placeholder="e.g. Python, Excel, Figma, Communication, SQL…" value={skills} onChange={e=>setSkills(e.target.value)}/>
+          <div style={{marginTop:"1rem",display:"flex",flexWrap:"wrap",gap:6}}>
+            {["Python","JavaScript","Excel","Figma","SQL","Communication","Leadership","Machine Learning","AutoCAD"].map(s=>(
+              <button key={s} onClick={()=>setSkills(p=>p?p+", "+s:s)} style={{...S.btnS,fontSize:12,padding:"6px 14px"}}>{s} +</button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}>
+        <button style={{...S.btnS,opacity:current===0?.4:1}} disabled={current===0} onClick={prev}>← Back</button>
+        {!isLast?(
+          <button style={{...S.btnP,opacity:answers[q?.id]?1:.4}} disabled={!answers[q?.id]} onClick={next}>Next →</button>
+        ):(
+          <button style={S.btnP} onClick={submit}>See My Results →</button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/* ═══════════════════════════════════════════════
+   RESULTS PAGE
+═══════════════════════════════════════════════ */
+function ResultsPage({data,user,token,onRestart,onNav}){
+  const [sel,setSel]=useState(null);
+  const [tab,setTab]=useState("overview");
+  const [bookmarks,setBookmarks]=useState([]);
+  const [mentors,setMentors]=useState([]);
+  const matches=data?.matches||[];
+  const COLORS=["#6c5ce7","#00b894","#fdcb6e","#fd79a8","#00cec9","#a29bfe","#e17055","#74b9ff","#55efc4","#fab1a0"];
+
+  useEffect(()=>{
+    if(user?.id) http.get(`/bookmarks/?user_id=${user.id}`,token).then(d=>setBookmarks((d.bookmarks||[]).map(b=>b.career_id)));
+    if(sel) http.get(`/mentors/?field=${encodeURIComponent(sel.career.name)}`).then(d=>setMentors(d.mentors||[]));
+  },[sel]);
+
+  const toggleBookmark=async(careerId)=>{
+    if(!user?.id){alert("Please register to save careers!");return;}
+    const existing=bookmarks.includes(careerId);
+    if(existing){
+      const bk=await http.get(`/bookmarks/?user_id=${user.id}`,token);
+      const b=(bk.bookmarks||[]).find(x=>x.career_id===careerId);
+      if(b){await http.del(`/bookmarks/${b.id}`,token);setBookmarks(p=>p.filter(x=>x!==careerId));}
+    }else{
+      await http.post("/bookmarks/",{user_id:user.id,career_id:careerId},token);
+      setBookmarks(p=>[...p,careerId]);
+    }
+  };
+
+  const CareerCard=({m,idx})=>{
+    const c=m.career;
+    const isTop=idx===0;
+    const isSel=sel?.career?.id===c.id;
+    const isBkd=bookmarks.includes(c.id);
+    const gap=m.skill_gap||{};
+    return(
+      <div style={{...S.card,cursor:"pointer",border:isSel?`2px solid var(--acc)`:isTop?"1px solid rgba(108,92,231,.5)":"1px solid var(--border)",transition:"all .2s",position:"relative"}}
+        onClick={()=>{setSel(m);setTab("overview");}}>
+        {isTop&&<div style={{position:"absolute",top:16,right:16,fontSize:11,fontWeight:700,padding:"4px 12px",borderRadius:100,background:"linear-gradient(90deg,var(--acc),#5a4bd4)",color:"#fff",textTransform:"uppercase",letterSpacing:".06em"}}>Best Match</div>}
+        <div style={{display:"flex",alignItems:"flex-start",gap:14,marginBottom:".875rem"}}>
+          <div style={{width:52,height:52,borderRadius:"var(--r)",background:`rgba(108,92,231,${.08+idx*.015})`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:24,flexShrink:0}}>{c.icon}</div>
+          <div style={{flex:1}}>
+            <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:3}}>
+              <span style={{fontSize:17,fontWeight:700,fontFamily:"'Syne',sans-serif"}}>{c.name}</span>
+              <span style={{...S.badge("0,206,201"),fontSize:10}}>{c.category}</span>
+            </div>
+            <div style={{fontSize:13,color:"var(--muted)"}}>{c.salary_range} · {c.work_type}</div>
+          </div>
+          <div style={{display:"flex",flexDirection:"column",alignItems:"flex-end",gap:6}}>
+            <div style={{display:"flex",alignItems:"center",gap:8}}>
+              <div style={{flex:1,width:100,height:6,background:"var(--border)",borderRadius:3,overflow:"hidden"}}>
+                <div style={{height:"100%",width:m.match_score+"%",background:COLORS[idx%COLORS.length],borderRadius:3,transition:"width .8s ease"}}/>
+              </div>
+              <span style={{fontSize:14,fontWeight:700,color:COLORS[idx%COLORS.length],minWidth:34}}>{m.match_score}%</span>
+            </div>
+            <button onClick={e=>{e.stopPropagation();toggleBookmark(c.id);}} style={{...S.btnS,fontSize:12,padding:"6px 12px",borderColor:isBkd?"rgba(253,203,110,.5)":"var(--border2)",color:isBkd?"var(--gold)":"var(--muted)"}}>
+              {isBkd?"🔖 Saved":"🔖 Save"}
+            </button>
+          </div>
+        </div>
+        <div style={{fontSize:13,color:"var(--muted)",lineHeight:1.6,marginBottom:".875rem"}}>{c.description}</div>
+        {gap.readiness_pct!==undefined&&(
+          <div style={{display:"flex",alignItems:"center",gap:10,marginBottom:".875rem",padding:"10px 14px",background:"var(--surface)",borderRadius:"var(--r)"}}>
+            <div style={{flex:1,height:4,background:"var(--border)",borderRadius:2,overflow:"hidden"}}>
+              <div style={{height:"100%",width:gap.readiness_pct+"%",background:`${gap.readiness_pct>70?"var(--green)":gap.readiness_pct>40?"var(--gold)":"var(--pink)"}`,borderRadius:2}}/>
+            </div>
+            <span style={{fontSize:12,color:"var(--muted)",whiteSpace:"nowrap"}}>
+              Skill readiness: <strong style={{color:"var(--text)"}}>{gap.readiness_pct}%</strong>
+            </span>
+          </div>
+        )}
+        <div>{(c.skills||[]).slice(0,4).map((s,i)=><span key={i} style={S.tag}>{s}</span>)}</div>
+      </div>
+    );
+  };
+
+  const DetailPanel=({m})=>{
+    const c=m.career;
+    const gap=m.skill_gap||{};
+    const tabs=[{id:"overview",l:"Overview"},{id:"roadmap",l:"Roadmap"},{id:"skills",l:"Skill Gap"},{id:"courses",l:"Courses"},{id:"resume",l:"Resume Tips"},{id:"interview",l:"Interview Prep"},{id:"mentors",l:"Mentors"},{id:"companies",l:"Companies"}];
+    return(
+      <div className="fade-up" style={{...S.card,overflow:"hidden",padding:0,marginTop:"1.5rem"}}>
+        <div style={{padding:"1.5rem",borderBottom:"1px solid var(--border)",display:"flex",alignItems:"center",gap:14}}>
+          <div style={{width:58,height:58,borderRadius:"var(--r)",background:"rgba(108,92,231,.12)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:28}}>{c.icon}</div>
+          <div style={{flex:1}}>
+            <div style={{fontFamily:"'Syne',sans-serif",fontSize:20,fontWeight:800}}>{c.name}</div>
+            <div style={{fontSize:13,color:"var(--muted)",marginTop:3}}>{m.match_score}% match · {c.salary_range} · {c.work_type}</div>
+          </div>
+          <button style={S.btnP} onClick={()=>window.open(`https://www.linkedin.com/jobs/search/?keywords=${encodeURIComponent(c.name)}`,"_blank")}>Find Jobs ↗</button>
+        </div>
+        <div style={{display:"flex",borderBottom:"1px solid var(--border)",overflowX:"auto"}}>
+          {tabs.map(t=>(
+            <button key={t.id} onClick={()=>setTab(t.id)} style={{padding:"13px 18px",fontSize:13,fontWeight:500,cursor:"pointer",borderBottom:`2px solid ${tab===t.id?"var(--acc)":"transparent"}`,color:tab===t.id?"var(--acc2)":"var(--muted)",background:"none",border:"none",borderBottomWidth:2,borderBottomStyle:"solid",borderBottomColor:tab===t.id?"var(--acc)":"transparent",fontFamily:"inherit",transition:"all .15s",whiteSpace:"nowrap"}}>{t.l}</button>
+          ))}
+        </div>
+        <div style={{padding:"1.5rem"}}>
+          {tab==="overview"&&<>
+            <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(120px,1fr))",gap:10,marginBottom:"1.5rem"}}>
+              <StatBox label="Salary Range" value={c.salary_range}/>
+              <StatBox label="Job Growth" value={c.job_growth} color={c.job_growth==="Very High"?"var(--green)":c.job_growth==="High"?"var(--teal)":"var(--muted)"}/>
+              <StatBox label="Demand" value={c.demand_level}/>
+              <StatBox label="Work Mode" value={c.work_type}/>
+              <StatBox label="Degree" value={c.degree_needed}/>
+              <StatBox label="Exp Needed" value={c.avg_years_exp+"+ yrs"}/>
+            </div>
+            <p style={{fontSize:14,color:"var(--muted)",lineHeight:1.8}}>{c.description}</p>
+            {(c.related_careers||[]).length>0&&<div style={{marginTop:"1.25rem"}}>
+              <div style={{fontSize:12,color:"var(--muted)",marginBottom:8,textTransform:"uppercase",letterSpacing:".05em"}}>Related careers</div>
+              {c.related_careers.map((r,i)=><span key={i} style={S.tag}>{r}</span>)}
+            </div>}
+          </>}
+
+          {tab==="roadmap"&&<div>
+            {(c.roadmap||[]).map((r,i)=>(
+              <div key={i} style={{display:"flex",gap:14,marginBottom:"1.25rem",alignItems:"flex-start"}}>
+                <div style={{width:34,height:34,borderRadius:"50%",background:`rgba(108,92,231,${.15+i*.03})`,border:"1px solid rgba(108,92,231,.4)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:13,fontWeight:700,color:"var(--acc2)",flexShrink:0,fontFamily:"'Syne',sans-serif"}}>{i+1}</div>
+                <div style={{flex:1,paddingTop:4}}>
+                  <div style={{fontSize:14,fontWeight:600,fontFamily:"'Syne',sans-serif",marginBottom:4}}>{r.title}</div>
+                  <div style={{fontSize:13,color:"var(--muted)",lineHeight:1.6}}>{r.desc}</div>
+                </div>
+              </div>
+            ))}
+          </div>}
+
+          {tab==="skills"&&<>
+            <div style={{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:10,marginBottom:"1.5rem"}}>
+              <div style={{background:"rgba(0,184,148,.08)",border:"1px solid rgba(0,184,148,.2)",borderRadius:"var(--r)",padding:"1rem",textAlign:"center"}}>
+                <div style={{fontSize:24,fontWeight:700,color:"var(--green)",fontFamily:"'Syne',sans-serif"}}>{(gap.strong||[]).length}</div>
+                <div style={{fontSize:12,color:"var(--muted)",marginTop:4}}>Strong skills</div>
+              </div>
+              <div style={{background:"rgba(253,203,110,.08)",border:"1px solid rgba(253,203,110,.2)",borderRadius:"var(--r)",padding:"1rem",textAlign:"center"}}>
+                <div style={{fontSize:24,fontWeight:700,color:"var(--gold)",fontFamily:"'Syne',sans-serif"}}>{(gap.partial||[]).length}</div>
+                <div style={{fontSize:12,color:"var(--muted)",marginTop:4}}>Partial skills</div>
+              </div>
+              <div style={{background:"rgba(253,121,168,.08)",border:"1px solid rgba(253,121,168,.2)",borderRadius:"var(--r)",padding:"1rem",textAlign:"center"}}>
+                <div style={{fontSize:24,fontWeight:700,color:"var(--pink)",fontFamily:"'Syne',sans-serif"}}>{(gap.missing||[]).length}</div>
+                <div style={{fontSize:12,color:"var(--muted)",marginTop:4}}>Skills to learn</div>
+              </div>
+            </div>
+            {(gap.missing||[]).length>0&&<><div style={{fontSize:13,fontWeight:600,marginBottom:8,color:"var(--pink)"}}>🎯 Priority: Learn these skills</div>
+            <div style={{display:"flex",flexWrap:"wrap",gap:8,marginBottom:"1.25rem"}}>{gap.missing.map((s,i)=><span key={i} style={{fontSize:13,padding:"7px 16px",borderRadius:100,background:"rgba(253,121,168,.1)",color:"var(--pink)",border:"1px solid rgba(253,121,168,.25)"}}>{s}</span>)}</div></>}
+            {(gap.strong||[]).length>0&&<><div style={{fontSize:13,fontWeight:600,marginBottom:8,color:"var(--green)"}}>✅ You already have these</div>
+            <div style={{display:"flex",flexWrap:"wrap",gap:8}}>{gap.strong.map((s,i)=><span key={i} style={{fontSize:13,padding:"7px 16px",borderRadius:100,background:"rgba(0,184,148,.1)",color:"var(--green)",border:"1px solid rgba(0,184,148,.25)"}}>{s}</span>)}</div></>}
+          </>}
+
+          {tab==="courses"&&<div>
+            {(c.courses||[]).map((co,i)=>(
+              <div key={i} style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"14px 0",borderBottom:"1px solid var(--border)"}}>
+                <div>
+                  <div style={{fontSize:14,fontWeight:500}}>{co.name}</div>
+                  <div style={{fontSize:12,color:"var(--muted)",marginTop:2}}>{co.platform}</div>
+                </div>
+                <button style={{...S.btnS,fontSize:12,padding:"7px 16px"}} onClick={()=>window.open(`https://www.google.com/search?q=${encodeURIComponent(co.name)}`,"_blank")}>Search ↗</button>
+              </div>
+            ))}
+          </div>}
+
+          {tab==="resume"&&<div>
+            <div style={{fontSize:14,color:"var(--muted)",marginBottom:"1.25rem",lineHeight:1.6}}>Tailored resume tips for <strong style={{color:"var(--text)"}}>{c.name}</strong> roles:</div>
+            {(c.resume_tips||[]).map((tip,i)=>(
+              <div key={i} style={{display:"flex",gap:12,padding:"12px 0",borderBottom:"1px solid var(--border)"}}>
+                <div style={{width:24,height:24,borderRadius:"50%",background:"rgba(108,92,231,.15)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:11,fontWeight:700,color:"var(--acc2)",flexShrink:0,marginTop:1}}>{i+1}</div>
+                <div style={{fontSize:14,lineHeight:1.6,color:"var(--muted)"}}>{tip}</div>
+              </div>
+            ))}
+          </div>}
+
+          {tab==="interview"&&<div>
+            <div style={{fontSize:14,color:"var(--muted)",marginBottom:"1.25rem",lineHeight:1.6}}>Interview preparation tips for <strong style={{color:"var(--text)"}}>{c.name}</strong>:</div>
+            {(c.interview_tips||[]).map((tip,i)=>(
+              <div key={i} style={{display:"flex",gap:12,padding:"12px 0",borderBottom:"1px solid var(--border)"}}>
+                <div style={{fontSize:18,flexShrink:0,marginTop:1}}>{"💡🎯🔑📌✅".split("").filter((_,j)=>j===i)[0]||"✦"}</div>
+                <div style={{fontSize:14,lineHeight:1.6,color:"var(--muted)"}}>{tip}</div>
+              </div>
+            ))}
+          </div>}
+
+          {tab==="mentors"&&<div>
+            {mentors.length===0&&<div style={{textAlign:"center",padding:"2rem",color:"var(--muted)",fontSize:14}}>No mentors found for this field yet.<br/>Check the Mentors section for all available mentors.</div>}
+            {mentors.map((m,i)=><MentorCard key={i} mentor={m} compact/>)}
+          </div>}
+
+          {tab==="companies"&&<div>
+            <div style={{fontSize:14,color:"var(--muted)",marginBottom:"1.25rem"}}>Top companies hiring <strong style={{color:"var(--text)"}}>{c.name}s</strong> in India:</div>
+            <div style={{display:"flex",flexWrap:"wrap",gap:10}}>
+              {(c.top_companies||[]).map((co,i)=>(
+                <button key={i} style={{...S.btnS,fontSize:13}} onClick={()=>window.open(`https://www.linkedin.com/jobs/search/?keywords=${encodeURIComponent(c.name)}&f_C=${encodeURIComponent(co)}`,"_blank")}>
+                  {co} ↗
+                </button>
+              ))}
+            </div>
+          </div>}
+        </div>
+      </div>
+    );
+  };
+
+  return(
+    <div className="fade-up" style={S.wrap}>
+      <div style={{marginBottom:"2rem"}}>
+        <h2 style={{fontFamily:"'Syne',sans-serif",fontSize:28,fontWeight:800,marginBottom:".5rem"}}>Your Career Matches</h2>
+        <p style={{color:"var(--muted)",fontSize:14}}>{user?.name&&user.name!=="Guest"?`Hey ${user.name}! `:""}Found {matches.length} paths ranked for you — click any to explore in detail</p>
+      </div>
+      {matches.slice(0,6).map((m,i)=><CareerCard key={i} m={m} idx={i}/>)}
+      {sel&&<DetailPanel m={sel}/>}
+      <div style={{display:"flex",gap:12,justifyContent:"center",flexWrap:"wrap",marginTop:"2rem",paddingBottom:"3rem"}}>
+        <button style={S.btnS} onClick={onRestart}>↩ Retake Quiz</button>
+        <button style={S.btnS} onClick={()=>onNav("bookmarks")}>🔖 My Saved Careers</button>
+        <button style={S.btnP} onClick={()=>onNav("mentors")}>Find a Mentor →</button>
+      </div>
+    </div>
+  );
+}
+
+/* ═══════════════════════════════════════════════
+   MENTORS PAGE
+═══════════════════════════════════════════════ */
+function MentorCard({mentor:m,compact}){
+  const stars="★".repeat(Math.round(m.rating||5))+"☆".repeat(5-Math.round(m.rating||5));
+  return(
+    <div style={{...S.card,padding:compact?"1rem":"1.5rem"}}>
+      <div style={{display:"flex",alignItems:"flex-start",gap:14,marginBottom:compact?"0":"1rem"}}>
+        <div style={{width:compact?44:56,height:compact?44:56,borderRadius:"50%",background:m.avatar_color||"var(--acc)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:compact?14:16,fontWeight:700,color:"#fff",flexShrink:0}}>{m.avatar_initials}</div>
+        <div style={{flex:1}}>
+          <div style={{fontSize:compact?14:16,fontWeight:700,fontFamily:"'Syne',sans-serif"}}>{m.name}</div>
+          <div style={{fontSize:13,color:"var(--muted)",marginTop:2}}>{m.title} at {m.company}</div>
+          <div style={{fontSize:12,color:"var(--gold)",marginTop:3}}>{stars} {m.rating} · {m.sessions_done} sessions</div>
+        </div>
+        {!compact&&<button style={{...S.btnP,padding:"10px 20px",fontSize:13}} onClick={()=>window.open(m.linkedin_url||"https://linkedin.com","_blank")}>Connect ↗</button>}
+      </div>
+      {!compact&&<><p style={{fontSize:13,color:"var(--muted)",lineHeight:1.65,marginBottom:".875rem"}}>{m.bio}</p>
+      <div style={{display:"flex",flexWrap:"wrap",gap:6,alignItems:"center"}}>
+        {(m.skills||[]).map((s,i)=><span key={i} style={S.tag}>{s}</span>)}
+        <span style={{fontSize:12,color:"var(--teal)",marginLeft:4}}>🕐 {m.availability}</span>
+      </div></>}
+    </div>
+  );
+}
+
+function MentorsPage(){
+  const [mentors,setMentors]=useState([]);
+  const [search,setSearch]=useState("");
+  const [loading,setLoading]=useState(true);
+  useEffect(()=>{
+    http.get("/mentors/").then(d=>{setMentors(d.mentors||[]);setLoading(false);}).catch(()=>setLoading(false));
+  },[]);
+  const filtered=mentors.filter(m=>!search||m.name.toLowerCase().includes(search.toLowerCase())||m.career_field.toLowerCase().includes(search.toLowerCase())||m.company.toLowerCase().includes(search.toLowerCase()));
+  return(
+    <div className="fade-up" style={S.wrap}>
+      <h2 style={{fontFamily:"'Syne',sans-serif",fontSize:26,fontWeight:800,marginBottom:".5rem"}}>Find a Mentor</h2>
+      <p style={{color:"var(--muted)",fontSize:14,marginBottom:"1.5rem"}}>Connect with experienced professionals in your target field</p>
+      <input style={{...S.input,marginBottom:"1.5rem"}} placeholder="🔍  Search by name, field or company…" value={search} onChange={e=>setSearch(e.target.value)}/>
+      {loading&&<div style={{textAlign:"center",padding:"3rem"}}><Spinner/></div>}
+      {filtered.map((m,i)=><MentorCard key={i} mentor={m}/>)}
+      {!loading&&filtered.length===0&&<div style={{textAlign:"center",padding:"3rem",color:"var(--muted)"}}>No mentors match your search.</div>}
+    </div>
+  );
+}
+
+function ContactPage(){
+  return(
+    <div className="fade-up" style={S.wrap}>
+      <h2 style={{fontFamily:"'Syne',sans-serif",fontSize:26,fontWeight:800,marginBottom:".5rem"}}>Contact Us</h2>
+      <p style={{color:"var(--muted)",fontSize:14,marginBottom:"2rem"}}>Get in touch with the CareerAI team</p>
+      
+      <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(300px,1fr))",gap:"2rem"}}>
+        <div style={S.card}>
+          <div style={{width:48,height:48,borderRadius:"var(--r)",background:"rgba(108,92,231,.1)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:24,marginBottom:"1rem"}}>📧</div>
+          <h3 style={{fontFamily:"'Syne',sans-serif",fontSize:18,fontWeight:700,marginBottom:".5rem"}}>Email Support</h3>
+          <p style={{color:"var(--muted)",fontSize:14,lineHeight:1.6,marginBottom:"1rem"}}>Have questions about your career assessment or need help with the platform?</p>
+          <a href="mailto:support@careerai.com" style={{color:"var(--acc2)",textDecoration:"none",fontWeight:500}}>support@careerai.com</a>
+        </div>
+        
+        <div style={S.card}>
+          <div style={{width:48,height:48,borderRadius:"var(--r)",background:"rgba(0,206,201,.1)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:24,marginBottom:"1rem"}}>💼</div>
+          <h3 style={{fontFamily:"'Syne',sans-serif",fontSize:18,fontWeight:700,marginBottom:".5rem"}}>Business Inquiries</h3>
+          <p style={{color:"var(--muted)",fontSize:14,lineHeight:1.6,marginBottom:"1rem"}}>Interested in partnerships, enterprise solutions, or custom integrations?</p>
+          <a href="mailto:business@careerai.com" style={{color:"var(--teal)",textDecoration:"none",fontWeight:500}}>business@careerai.com</a>
+        </div>
+        
+        <div style={S.card}>
+          <div style={{width:48,height:48,borderRadius:"var(--r)",background:"rgba(253,121,168,.1)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:24,marginBottom:"1rem"}}>🐛</div>
+          <h3 style={{fontFamily:"'Syne',sans-serif",fontSize:18,fontWeight:700,marginBottom:".5rem"}}>Report Issues</h3>
+          <p style={{color:"var(--muted)",fontSize:14,lineHeight:1.6,marginBottom:"1rem"}}>Found a bug or experiencing technical difficulties? Let us know so we can fix it.</p>
+          <a href="mailto:bugs@careerai.com" style={{color:"var(--pink)",textDecoration:"none",fontWeight:500}}>bugs@careerai.com</a>
+        </div>
+        
+        <div style={S.card}>
+          <div style={{width:48,height:48,borderRadius:"var(--r)",background:"rgba(253,203,110,.1)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:24,marginBottom:"1rem"}}>💡</div>
+          <h3 style={{fontFamily:"'Syne',sans-serif",fontSize:18,fontWeight:700,marginBottom:".5rem"}}>Feature Requests</h3>
+          <p style={{color:"var(--muted)",fontSize:14,lineHeight:1.6,marginBottom:"1rem"}}>Have ideas for new features or improvements? We'd love to hear your suggestions.</p>
+          <a href="mailto:feedback@careerai.com" style={{color:"var(--gold)",textDecoration:"none",fontWeight:500}}>feedback@careerai.com</a>
+        </div>
+      </div>
+      
+      <div style={{...S.card,marginTop:"2rem",textAlign:"center"}}>
+        <h3 style={{fontFamily:"'Syne',sans-serif",fontSize:20,fontWeight:700,marginBottom:"1rem"}}>Follow Us</h3>
+        <div style={{display:"flex",justifyContent:"center",gap:"1rem",flexWrap:"wrap"}}>
+          <a href="#" style={{color:"var(--acc2)",textDecoration:"none",fontWeight:500,padding:"8px 16px",border:"1px solid var(--border)",borderRadius:8}}>Twitter</a>
+          <a href="#" style={{color:"var(--acc2)",textDecoration:"none",fontWeight:500,padding:"8px 16px",border:"1px solid var(--border)",borderRadius:8}}>LinkedIn</a>
+          <a href="#" style={{color:"var(--acc2)",textDecoration:"none",fontWeight:500,padding:"8px 16px",border:"1px solid var(--border)",borderRadius:8}}>GitHub</a>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ═══════════════════════════════════════════════
+   BOOKMARKS / SAVED PAGE
+═══════════════════════════════════════════════ */
+function BookmarksPage({user,token}){
+  const [bookmarks,setBookmarks]=useState([]);
+  const [loading,setLoading]=useState(true);
+  useEffect(()=>{
+    if(!user?.id){setLoading(false);return;}
+    http.get(`/bookmarks/?user_id=${user.id}`,token).then(d=>{setBookmarks(d.bookmarks||[]);setLoading(false);});
+  },[]);
+  const remove=async(id)=>{
+    await http.del(`/bookmarks/${id}`,token);
+    setBookmarks(p=>p.filter(b=>b.id!==id));
+  };
+  if(!user?.id) return <div style={{...S.wrap,textAlign:"center",paddingTop:"4rem"}}><div style={{fontSize:48,marginBottom:"1rem"}}>🔒</div><h2 style={{fontFamily:"'Syne',sans-serif",fontSize:22,fontWeight:700,marginBottom:".5rem"}}>Sign in to see saved careers</h2><p style={{color:"var(--muted)"}}>Create an account to bookmark and track your career interests.</p></div>;
+  return(
+    <div className="fade-up" style={S.wrap}>
+      <h2 style={{fontFamily:"'Syne',sans-serif",fontSize:26,fontWeight:800,marginBottom:".5rem"}}>Saved Careers</h2>
+      <p style={{color:"var(--muted)",fontSize:14,marginBottom:"1.5rem"}}>{bookmarks.length} career{bookmarks.length!==1?"s":""} saved</p>
+      {loading&&<div style={{textAlign:"center",padding:"3rem"}}><Spinner/></div>}
+      {!loading&&bookmarks.length===0&&<div style={{...S.card,textAlign:"center",padding:"3rem"}}><div style={{fontSize:40,marginBottom:"1rem"}}>🔖</div><div style={{color:"var(--muted)"}}>No saved careers yet. Take the quiz and bookmark your favorites!</div></div>}
+      {bookmarks.map((b,i)=>{
+        const c=b.career;if(!c)return null;
+        return(
+          <div key={i} style={{...S.card,display:"flex",alignItems:"center",gap:14}}>
+            <div style={{width:48,height:48,borderRadius:"var(--r)",background:"rgba(108,92,231,.12)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:22}}>{c.icon}</div>
+            <div style={{flex:1}}>
+              <div style={{fontSize:15,fontWeight:700,fontFamily:"'Syne',sans-serif"}}>{c.name}</div>
+              <div style={{fontSize:13,color:"var(--muted)",marginTop:2}}>{c.salary_range} · {c.demand_level} demand</div>
+            </div>
+            <div style={{display:"flex",gap:8}}>
+              <button style={{...S.btnS,fontSize:12,padding:"7px 14px"}} onClick={()=>window.open(`https://www.linkedin.com/jobs/search/?keywords=${encodeURIComponent(c.name)}`,"_blank")}>Find Jobs ↗</button>
+              <button style={{...S.btnDanger,fontSize:12,padding:"7px 14px"}} onClick={()=>remove(b.id)}>Remove</button>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/* ═══════════════════════════════════════════════
+   SKILL TRACKER PAGE
+═══════════════════════════════════════════════ */
+function SkillTrackerPage({user,token}){
+  const [skills,setSkills]=useState([]);
+  const [newSkill,setNewSkill]=useState("");
+  const [career,setCareer]=useState("");
+  const [loading,setLoading]=useState(true);
+  useEffect(()=>{
+    if(!user?.id){setLoading(false);return;}
+    http.get(`/skills/?user_id=${user.id}`,token).then(d=>{setSkills(d.skills||[]);setLoading(false);});
+  },[]);
+  const addSkill=async()=>{
+    if(!newSkill.trim()||!user?.id)return;
+    const res=await http.post("/skills/",{user_id:user.id,skill_name:newSkill,level:0,target_career:career},token);
+    setSkills(p=>[...p.filter(s=>s.skill_name!==newSkill),res.skill]);
+    setNewSkill("");
+  };
+  const updateLevel=async(s,level)=>{
+    const res=await http.post("/skills/",{user_id:user.id,skill_name:s.skill_name,level,target_career:s.target_career},token);
+    setSkills(p=>p.map(x=>x.skill_name===s.skill_name?res.skill:x));
+  };
+  if(!user?.id) return <div style={{...S.wrap,textAlign:"center",paddingTop:"4rem"}}><div style={{fontSize:48,marginBottom:"1rem"}}>📊</div><h2 style={{fontFamily:"'Syne',sans-serif",fontSize:22,fontWeight:700,marginBottom:".5rem"}}>Sign in to track skills</h2><p style={{color:"var(--muted)"}}>Create an account to log and track your skill progress.</p></div>;
+  const avg=skills.length?Math.round(skills.reduce((a,s)=>a+s.level,0)/skills.length):0;
+  return(
+    <div className="fade-up" style={S.wrap}>
+      <h2 style={{fontFamily:"'Syne',sans-serif",fontSize:26,fontWeight:800,marginBottom:".5rem"}}>Skill Progress Tracker</h2>
+      <p style={{color:"var(--muted)",fontSize:14,marginBottom:"1.5rem"}}>Track your growth towards your target career</p>
+      <div style={{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:12,marginBottom:"2rem"}}>
+        <StatBox label="Skills tracked" value={skills.length}/>
+        <StatBox label="Average level" value={avg+"%"}/>
+        <StatBox label="Top skill" value={skills.sort((a,b)=>b.level-a.level)[0]?.skill_name||"—"}/>
+      </div>
+      <div style={{...S.card,marginBottom:"1.5rem"}}>
+        <div style={{fontSize:14,fontWeight:600,marginBottom:"1rem"}}>Add new skill</div>
+        <div style={{display:"grid",gridTemplateColumns:"1fr 1fr auto",gap:10,alignItems:"end"}}>
+          <div><label style={{fontSize:12,color:"var(--muted)",display:"block",marginBottom:5}}>Skill name</label><input style={S.input} placeholder="e.g. Python, Figma…" value={newSkill} onChange={e=>setNewSkill(e.target.value)} onKeyDown={e=>e.key==="Enter"&&addSkill()}/></div>
+          <div><label style={{fontSize:12,color:"var(--muted)",display:"block",marginBottom:5}}>Target career</label><input style={S.input} placeholder="e.g. Data Scientist" value={career} onChange={e=>setCareer(e.target.value)}/></div>
+          <button style={S.btnP} onClick={addSkill}>Add +</button>
+        </div>
+      </div>
+      {loading&&<Spinner/>}
+      {skills.map((s,i)=>(
+        <div key={i} style={{...S.card,padding:"1.25rem"}}>
+          <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:".75rem"}}>
+            <div>
+              <div style={{fontSize:14,fontWeight:600}}>{s.skill_name}</div>
+              {s.target_career&&<div style={{fontSize:12,color:"var(--muted)",marginTop:2}}>→ {s.target_career}</div>}
+            </div>
+            <div style={{fontSize:22,fontWeight:700,color:s.level>70?"var(--green)":s.level>40?"var(--gold)":"var(--muted)",fontFamily:"'Syne',sans-serif"}}>{s.level}%</div>
+          </div>
+          <div style={{display:"flex",gap:6,alignItems:"center"}}>
+            <div style={{flex:1,height:8,background:"var(--border)",borderRadius:4,overflow:"hidden"}}>
+              <div style={{height:"100%",width:s.level+"%",background:`${s.level>70?"var(--green)":s.level>40?"var(--gold)":"var(--pink)"}`,borderRadius:4,transition:"width .4s"}}/>
+            </div>
+            <input type="range" min={0} max={100} step={5} value={s.level}
+              onChange={e=>updateLevel(s,parseInt(e.target.value))}
+              style={{width:80,accentColor:"var(--acc)"}}/>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/* ═══════════════════════════════════════════════
+   ADMIN DASHBOARD
+═══════════════════════════════════════════════ */
+function AdminPage(){
+  const [stats,setStats]=useState(null);
+  const [careers,setCareers]=useState([]);
+  const [tab,setTab]=useState("overview");
+  const [loading,setLoading]=useState(true);
+  useEffect(()=>{
+    Promise.all([http.get("/dashboard/stats"),http.get("/careers/")])
+      .then(([s,c])=>{setStats(s);setCareers(c.careers||[]);setLoading(false);})
+      .catch(()=>setLoading(false));
+  },[]);
+  if(loading) return <div style={{textAlign:"center",padding:"5rem"}}><Spinner/></div>;
+  return(
+    <div className="fade-up" style={S.wrap}>
+      <h2 style={{fontFamily:"'Syne',sans-serif",fontSize:26,fontWeight:800,marginBottom:"2rem"}}>Admin Dashboard</h2>
+      <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(150px,1fr))",gap:12,marginBottom:"2rem"}}>
+        {[{l:"Total quizzes",v:stats?.total_quizzes||0},{l:"Career paths",v:stats?.total_careers||0},{l:"Users",v:stats?.total_users||0},{l:"Avg match score",v:(stats?.avg_match_score||0)+"%"}]
+          .map((s,i)=><StatBox key={i} label={s.l} value={s.v}/>)}
+      </div>
+      <div style={{display:"flex",gap:4,borderBottom:"1px solid var(--border)",marginBottom:"1.5rem"}}>
+        {["overview","careers","history"].map(t=>(
+          <button key={t} onClick={()=>setTab(t)} style={{padding:"12px 20px",fontSize:13,fontWeight:500,cursor:"pointer",borderBottom:`2px solid ${tab===t?"var(--acc)":"transparent"}`,color:tab===t?"var(--acc2)":"var(--muted)",background:"none",border:"none",borderBottomWidth:2,borderBottomStyle:"solid",borderBottomColor:tab===t?"var(--acc)":"transparent",fontFamily:"inherit",textTransform:"capitalize"}}>{t}</button>
+        ))}
+      </div>
+      {tab==="overview"&&<>
+        <div style={{...S.card,marginBottom:"1rem"}}>
+          <div style={{fontSize:14,fontWeight:600,marginBottom:"1rem",fontFamily:"'Syne',sans-serif"}}>Most popular career matches</div>
+          {(stats?.top_careers||[]).map((c,i)=>(
+            <div key={i} style={{display:"flex",alignItems:"center",gap:12,padding:"10px 0",borderBottom:"1px solid var(--border)"}}>
+              <div style={{fontSize:13,fontWeight:500,flex:1}}>{c.name}</div>
+              <div style={{width:120,height:6,background:"var(--border)",borderRadius:3,overflow:"hidden"}}>
+                <div style={{height:"100%",width:Math.min(100,(c.count/(stats.top_careers[0]?.count||1))*100)+"%",background:"var(--acc)",borderRadius:3}}/>
+              </div>
+              <div style={{fontSize:13,color:"var(--muted)",minWidth:24,textAlign:"right"}}>{c.count}</div>
+            </div>
+          ))}
+        </div>
+      </>}
+      {tab==="careers"&&careers.map((c,i)=>(
+        <div key={i} style={{...S.card,padding:"1rem 1.25rem",display:"flex",justifyContent:"space-between",alignItems:"center"}}>
+          <div style={{display:"flex",alignItems:"center",gap:12}}>
+            <span style={{fontSize:20}}>{c.icon}</span>
+            <div><div style={{fontSize:14,fontWeight:600}}>{c.name}</div><div style={{fontSize:12,color:"var(--muted)"}}>{c.salary_range} · {c.demand_level}</div></div>
+          </div>
+          <span style={{...S.badge("108,92,231"),fontSize:11}}>{c.category}</span>
+        </div>
+      ))}
+      {tab==="history"&&(stats?.recent_results||[]).map((r,i)=>(
+        <div key={i} style={{...S.card,padding:"1rem 1.25rem",display:"flex",justifyContent:"space-between",alignItems:"center"}}>
+          <div>
+            <div style={{fontSize:14,fontWeight:600}}>{r.top_career||"—"}</div>
+            <div style={{fontSize:12,color:"var(--muted)",marginTop:2}}>{new Date(r.created_at).toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"})}</div>
+          </div>
+          <div style={{fontSize:20,fontWeight:700,color:"var(--acc2)",fontFamily:"'Syne',sans-serif"}}>{r.match_score?r.match_score.toFixed(0)+"%":"—"}</div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/* ═══════════════════════════════════════════════
+   CAREERS EXPLORE PAGE
+═══════════════════════════════════════════════ */
+function CareersPage(){
+  const [careers,setCareers]=useState([]);
+  const [categories,setCategories]=useState([]);
+  const [selCat,setSelCat]=useState("All");
+  const [search,setSearch]=useState("");
+  const [selCareer,setSelCareer]=useState(null);
+  const [loading,setLoading]=useState(true);
+  useEffect(()=>{
+    Promise.all([http.get("/careers/"),http.get("/careers/categories")])
+      .then(([c,cat])=>{setCareers(c.careers||[]);setCategories(["All",...(cat.categories||[])]);setLoading(false);})
+      .catch(()=>setLoading(false));
+  },[]);
+  const filtered=careers.filter(c=>{
+    const matchCat=selCat==="All"||c.category===selCat;
+    const matchSearch=!search||c.name.toLowerCase().includes(search.toLowerCase())||c.description.toLowerCase().includes(search.toLowerCase());
+    return matchCat&&matchSearch;
+  });
+  return(
+    <div className="fade-up" style={S.wrap}>
+      <h2 style={{fontFamily:"'Syne',sans-serif",fontSize:26,fontWeight:800,marginBottom:".5rem"}}>Explore All Careers</h2>
+      <p style={{color:"var(--muted)",fontSize:14,marginBottom:"1.5rem"}}>Browse {careers.length} career paths with full details</p>
+      <input style={{...S.input,marginBottom:"1rem"}} placeholder="🔍  Search careers…" value={search} onChange={e=>setSearch(e.target.value)}/>
+      <div style={{display:"flex",gap:8,flexWrap:"wrap",marginBottom:"1.5rem"}}>
+        {categories.map(c=>(
+          <button key={c} onClick={()=>setSelCat(c)} style={{...S.btnS,fontSize:12,padding:"7px 16px",borderColor:selCat===c?"var(--acc)":"var(--border2)",color:selCat===c?"var(--acc2)":"var(--muted)"}}>{c}</button>
+        ))}
+      </div>
+      {loading&&<div style={{textAlign:"center",padding:"3rem"}}><Spinner/></div>}
+      <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(260px,1fr))",gap:12}}>
+        {filtered.map((c,i)=>(
+          <div key={i} style={{...S.card,cursor:"pointer",transition:"all .2s",border:selCareer?.id===c.id?"1.5px solid var(--acc)":"1px solid var(--border)"}} onClick={()=>setSelCareer(c)}>
+            <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:".75rem"}}>
+              <div style={{fontSize:30}}>{c.icon}</div>
+              <span style={{...S.badge("0,206,201"),fontSize:10}}>{c.demand_level}</span>
+            </div>
+            <div style={{fontSize:15,fontWeight:700,fontFamily:"'Syne',sans-serif",marginBottom:4}}>{c.name}</div>
+            <div style={{fontSize:12,color:"var(--muted)",marginBottom:".75rem"}}>{c.salary_range} · {c.work_type}</div>
+            <div style={{fontSize:13,color:"var(--muted)",lineHeight:1.5,display:"-webkit-box",WebkitLineClamp:2,WebkitBoxOrient:"vertical",overflow:"hidden"}}>{c.description}</div>
+          </div>
+        ))}
+      </div>
+      {selCareer&&(
+        <div style={{...S.card,marginTop:"2rem",padding:0,overflow:"hidden"}}>
+          <div style={{padding:"1.5rem",borderBottom:"1px solid var(--border)",display:"flex",alignItems:"center",gap:14}}>
+            <div style={{fontSize:40}}>{selCareer.icon}</div>
+            <div style={{flex:1}}>
+              <div style={{fontFamily:"'Syne',sans-serif",fontSize:20,fontWeight:800}}>{selCareer.name}</div>
+              <div style={{fontSize:13,color:"var(--muted)",marginTop:3}}>{selCareer.salary_range} · {selCareer.degree_needed}</div>
+            </div>
+            <button style={{...S.btnP,padding:"10px 20px",fontSize:13}} onClick={()=>window.open(`https://www.linkedin.com/jobs/search/?keywords=${encodeURIComponent(selCareer.name)}`,"_blank")}>Find Jobs ↗</button>
+          </div>
+          <div style={{padding:"1.5rem"}}>
+            <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(120px,1fr))",gap:10,marginBottom:"1.5rem"}}>
+              <StatBox label="Salary" value={selCareer.salary_range}/>
+              <StatBox label="Growth" value={selCareer.job_growth}/>
+              <StatBox label="Demand" value={selCareer.demand_level}/>
+              <StatBox label="Work Mode" value={selCareer.work_type}/>
+            </div>
+            <p style={{fontSize:14,color:"var(--muted)",lineHeight:1.8,marginBottom:"1.25rem"}}>{selCareer.description}</p>
+            <div style={{marginBottom:"1.25rem"}}>
+              <div style={{fontSize:13,fontWeight:600,marginBottom:8}}>Key Skills Required</div>
+              <div>{(selCareer.skills||[]).map((s,i)=><span key={i} style={S.tag}>{s}</span>)}</div>
+            </div>
+            <div>
+              <div style={{fontSize:13,fontWeight:600,marginBottom:8}}>Top Hiring Companies</div>
+              <div>{(selCareer.top_companies||[]).map((co,i)=><span key={i} style={{...S.tag,background:"rgba(0,206,201,.1)",color:"var(--teal)"}}>{co}</span>)}</div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ═══════════════════════════════════════════════
+   MAIN APP
+═══════════════════════════════════════════════ */
+function App(){
+  const [page,setPage]=useState("home");
+  const [user,setUser]=useState(null);
+  const [token,setToken]=useState(null);
+  const [results,setResults]=useState(null);
+
+  const handleAuth=(tok,u)=>{setToken(tok);setUser(u);setPage("quiz");};
+  const handleQuizDone=(data)=>{setResults(data);setPage("results");};
+  const handleRestart=()=>{setResults(null);setPage("home");};
+  const nav=(p)=>setPage(p);
+
+  const NAV=[
+    {id:"home",l:"Home"},
+    {id:"careers",l:"Explore Careers"},
+    {id:"personality",l:"Personality"},
+    {id:"chatbot",l:"Assistant"},
+    {id:"mentors",l:"Mentors"},
+    {id:"contact",l:"Contact Us"},
+    ...(user?.id?[{id:"bookmarks",l:"Saved"},{id:"skills",l:"Skills"}]:[]),
+    {id:"admin",l:"Admin"},
+  ];
+
+  return(
+    <div>
+      {/* ── NAVBAR ── */}
+      <nav style={{position:"sticky",top:0,zIndex:100,background:"rgba(10,10,15,.88)",backdropFilter:"blur(14px)",borderBottom:"1px solid var(--border)",padding:"0 1rem"}}>
+        <div style={{maxWidth:900,margin:"0 auto",display:"flex",justifyContent:"space-between",alignItems:"center",height:62}}>
+          <div style={{display:"flex",alignItems:"center",gap:10,cursor:"pointer"}} onClick={()=>setPage("home")}>
+            <div style={{width:34,height:34,borderRadius:"50%",background:"linear-gradient(135deg,var(--acc),var(--teal))",display:"flex",alignItems:"center",justifyContent:"center",fontSize:16}}>🎯</div>
+            <span style={{fontFamily:"'Syne',sans-serif",fontWeight:800,fontSize:16,letterSpacing:"-.01em"}}>CareerAI</span>
+          </div>
+          <div style={{display:"flex",alignItems:"center",gap:4,flexWrap:"wrap"}}>
+            {NAV.map(n=>(
+              <button key={n.id} onClick={()=>nav(n.id)} style={{background:"none",border:"none",color:page===n.id?"var(--acc2)":"var(--muted)",fontSize:13,fontWeight:500,cursor:"pointer",fontFamily:"inherit",padding:"6px 12px",borderRadius:8,transition:"color .15s"}}>
+                {n.l}
+              </button>
+            ))}
+            {user?(
+              <div style={{display:"flex",alignItems:"center",gap:8,marginLeft:8,paddingLeft:12,borderLeft:"1px solid var(--border)"}}>
+                <div style={{width:30,height:30,borderRadius:"50%",background:"var(--acc)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:12,fontWeight:700,color:"#fff"}}>{(user.name||"G")[0].toUpperCase()}</div>
+                <span style={{fontSize:13,color:"var(--muted)"}}>{user.name}</span>
+              </div>
+            ):(
+              <button style={{...S.btnP,padding:"8px 20px",fontSize:13,marginLeft:8}} onClick={()=>setPage("auth")}>Sign In</button>
+            )}
+          </div>
+        </div>
+      </nav>
+
+      {/* ── PAGES ── */}
+      {page==="home"    && <HomePage    onStart={()=>setPage(user?"quiz":"auth")}/>}
+      {page==="auth"    && <AuthPage    onComplete={handleAuth}/>}
+      {page==="quiz"    && <QuizPage    user={user} token={token} onComplete={handleQuizDone}/>}
+      {page==="results" && <ResultsPage data={results} user={user} token={token} onRestart={handleRestart} onNav={nav}/>}
+      {page==="personality" && <PersonalityPage onComplete={(profile)=>setPage("results")}/>}
+      {page==="chatbot" && <ChatbotPage/>}
+      {page==="mentors" && <MentorsPage/>}
+      {page==="contact" && <ContactPage/>}
+      {page==="bookmarks"&& <BookmarksPage user={user} token={token}/>}
+      {page==="skills"  && <SkillTrackerPage user={user} token={token}/>}
+      {page==="careers" && <CareersPage/>}
+      {page==="admin"   && <AdminPage/>}
+
+      {/* ── FOOTER ── */}
+      <footer style={{background:"linear-gradient(135deg, rgba(22,24,17,.8), rgba(34,34,97,.5))",backdropFilter:"blur(10px)",borderTop:"1px solid rgba(108,92,231,.2)",marginTop:"4rem",padding:"4rem 1rem 2rem",position:"relative",overflow:"hidden"}}>
+        {/* Background decoration */}
+        <div style={{position:"absolute",top:0,right:0,width:300,height:300,background:"radial-gradient(circle, rgba(0,206,201,0.05) 0%, transparent 70%)",borderRadius:"50%",opacity:0.5}}></div>
+        <div style={{position:"absolute",bottom:0,left:0,width:250,height:250,background:"radial-gradient(circle, rgba(108,92,231,0.05) 0%, transparent 70%)",borderRadius:"50%",opacity:0.5}}></div>
+
+        <div style={{maxWidth:1100,margin:"0 auto",position:"relative",zIndex:2}}>
+          {/* Newsletter Section */}
+          <div style={{background:"linear-gradient(135deg, rgba(108,92,231,0.12), rgba(0,206,201,0.08))",borderRadius:"var(--r2)",padding:"2.5rem",marginBottom:"3.5rem",border:"1px solid rgba(108,92,231,0.2)"}}>
+            <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:"2rem",alignItems:"center"}}>
+              <div>
+                <div style={{fontSize:24,marginBottom:8}}>💌</div>
+                <h3 style={{fontFamily:"'Syne',sans-serif",fontSize:20,fontWeight:700,marginBottom:"0.5rem"}}>Stay Updated</h3>
+                <p style={{color:"var(--muted)",fontSize:14,lineHeight:1.6}}>Subscribe to get career tips, industry insights, and exclusive updates delivered to your inbox.</p>
+              </div>
+              <div style={{display:"flex",gap:10}}>
+                <input type="email" placeholder="your@email.com" style={{...S.input,flex:1}} onKeyDown={e=>e.key==="Enter"&&e.currentTarget.parentElement.parentElement.parentElement.querySelector("button")?.click()}/>
+                <button style={{...S.btnP,padding:"12px 24px",whiteSpace:"nowrap"}} onMouseEnter={e=>{e.currentTarget.style.transform="translateY(-2px)";e.currentTarget.style.boxShadow="0 16px 40px rgba(108,92,231,.5)"}} onMouseLeave={e=>{e.currentTarget.style.transform="";e.currentTarget.style.boxShadow="0 8px 28px rgba(108,92,231,.32)"}}>Subscribe</button>
+              </div>
+            </div>
+          </div>
+
+          {/* Main Footer Content */}
+          <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(250px,1fr))",gap:"3rem",marginBottom:"3rem"}}>
+            {/* Brand Section */}
+            <div>
+              <div style={{display:"flex",alignItems:"center",gap:12,marginBottom:"1.5rem"}}>
+                <div style={{width:48,height:48,borderRadius:"var(--r)",background:"linear-gradient(135deg,var(--acc),var(--teal))",display:"flex",alignItems:"center",justifyContent:"center",fontSize:24,boxShadow:"0 8px 24px rgba(108,92,231,.3)"}}>🎯</div>
+                <div>
+                  <div style={{fontFamily:"'Syne',sans-serif",fontWeight:800,fontSize:20,letterSpacing:"-.01em"}}>CareerAI</div>
+                  <div style={{fontSize:10,color:"var(--teal)",fontWeight:600,textTransform:"uppercase",letterSpacing:".05em"}}>AI Career Guide</div>
+                </div>
+              </div>
+              <p style={{color:"var(--muted)",fontSize:13,lineHeight:1.8,marginBottom:"1.5rem"}}>
+                Discover your perfect career through AI-powered matching, personalized roadmaps, and expert mentorship connections.
+              </p>
+              <div style={{marginBottom:"1rem"}}>
+                <p style={{color:"var(--muted)",fontSize:12,marginBottom:"0.75rem",fontWeight:600}}>Follow us</p>
+                <div style={{display:"flex",gap:"12px"}}>
+                  <a href="#" style={{width:36,height:36,borderRadius:"50%",background:"rgba(108,92,231,.15)",border:"1px solid rgba(108,92,231,.3)",display:"flex",alignItems:"center",justifyContent:"center",color:"var(--acc2)",textDecoration:"none",transition:"all .2s",fontSize:14}} onMouseEnter={e=>{e.currentTarget.style.background="rgba(108,92,231,.3)";e.currentTarget.style.transform="translateY(-3px)"}} onMouseLeave={e=>{e.currentTarget.style.background="rgba(108,92,231,.15)";e.currentTarget.style.transform=""}}>𝕏</a>
+                  <a href="#" style={{width:36,height:36,borderRadius:"50%",background:"rgba(0,206,201,.15)",border:"1px solid rgba(0,206,201,.3)",display:"flex",alignItems:"center",justifyContent:"center",color:"var(--teal)",textDecoration:"none",transition:"all .2s",fontSize:14}} onMouseEnter={e=>{e.currentTarget.style.background="rgba(0,206,201,.3)";e.currentTarget.style.transform="translateY(-3px)"}} onMouseLeave={e=>{e.currentTarget.style.background="rgba(0,206,201,.15)";e.currentTarget.style.transform=""}}>💼</a>
+                  <a href="#" style={{width:36,height:36,borderRadius:"50%",background:"rgba(253,121,168,.15)",border:"1px solid rgba(253,121,168,.3)",display:"flex",alignItems:"center",justifyContent:"center",color:"var(--pink)",textDecoration:"none",transition:"all .2s",fontSize:14}} onMouseEnter={e=>{e.currentTarget.style.background="rgba(253,121,168,.3)";e.currentTarget.style.transform="translateY(-3px)"}} onMouseLeave={e=>{e.currentTarget.style.background="rgba(253,121,168,.15)";e.currentTarget.style.transform=""}}>📘</a>
+                </div>
+              </div>
+            </div>
+
+            {/* Platform Links */}
+            <div>
+              <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:"1.5rem"}}>
+                <span style={{fontSize:16}}>🏢</span>
+                <h4 style={{fontFamily:"'Syne',sans-serif",fontSize:16,fontWeight:700,color:"var(--acc2)"}}>Platform</h4>
+              </div>
+              <div style={{display:"flex",flexDirection:"column",gap:10}}>
+                {[
+                  {text:"Home",ic:"🏠",fn:()=>nav("home")},
+                  {text:"Explore Careers",ic:"🎯",fn:()=>nav("careers")},
+                  {text:"Find Mentors",ic:"👨‍💼",fn:()=>nav("mentors")},
+                  {text:"AI Assistant",ic:"💬",fn:()=>nav("chatbot")},
+                ].map((link,i)=>(
+                  <a key={i} href="#" onClick={(e)=>{e.preventDefault();link.fn()}} style={{color:"var(--muted)",textDecoration:"none",fontSize:13,transition:"all .2s",display:"flex",alignItems:"center",gap:6}} onMouseEnter={e=>{e.currentTarget.style.color="var(--acc2)";e.currentTarget.style.transform="translateX(4px)"}} onMouseLeave={e=>{e.currentTarget.style.color="var(--muted)";e.currentTarget.style.transform=""}}>
+                    <span>{link.ic}</span>
+                    <span>{link.text}</span>
+                  </a>
+                ))}
+              </div>
+            </div>
+
+            {/* Support Links */}
+            <div>
+              <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:"1.5rem"}}>
+                <span style={{fontSize:16}}>🆘</span>
+                <h4 style={{fontFamily:"'Syne',sans-serif",fontSize:16,fontWeight:700,color:"var(--teal)"}}>Support</h4>
+              </div>
+              <div style={{display:"flex",flexDirection:"column",gap:10}}>
+                {[
+                  {text:"Contact Us",ic:"📧",fn:()=>nav("contact")},
+                  {text:"Help Center",ic:"❓",email:"support@careerai.com"},
+                  {text:"Send Feedback",ic:"💡",email:"feedback@careerai.com"},
+                  {text:"Business Inquiries",ic:"🤝",email:"business@careerai.com"},
+                ].map((link,i)=>(
+                  <a key={i} href={link.email ?`mailto:${link.email}`:"#"} onClick={(e)=>{if(!link.email){e.preventDefault();link.fn()}}} style={{color:"var(--muted)",textDecoration:"none",fontSize:13,transition:"all .2s",display:"flex",alignItems:"center",gap:6}} onMouseEnter={e=>{e.currentTarget.style.color="var(--teal)";e.currentTarget.style.transform="translateX(4px)"}} onMouseLeave={e=>{e.currentTarget.style.color="var(--muted)";e.currentTarget.style.transform=""}}>
+                    <span>{link.ic}</span>
+                    <span>{link.text}</span>
+                  </a>
+                ))}
+              </div>
+            </div>
+
+            {/* Legal Links */}
+            <div>
+              <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:"1.5rem"}}>
+                <span style={{fontSize:16}}>⚖️</span>
+                <h4 style={{fontFamily:"'Syne',sans-serif",fontSize:16,fontWeight:700,color:"var(--gold)"}}>Legal</h4>
+              </div>
+              <div style={{display:"flex",flexDirection:"column",gap:10}}>
+                {[
+                  {text:"Privacy Policy",ic:"🔒"},
+                  {text:"Terms of Service",ic:"📋"},
+                  {text:"Cookie Policy",ic:"🍪"},
+                  {text:"Disclaimer",ic:"⚠️"},
+                ].map((link,i)=>(
+                  <a key={i} href="#" style={{color:"var(--muted)",textDecoration:"none",fontSize:13,transition:"all .2s",display:"flex",alignItems:"center",gap:6}} onMouseEnter={e=>{e.currentTarget.style.color="var(--gold)";e.currentTarget.style.transform="translateX(4px)"}} onMouseLeave={e=>{e.currentTarget.style.color="var(--muted)";e.currentTarget.style.transform=""}}>
+                    <span>{link.ic}</span>
+                    <span>{link.text}</span>
+                  </a>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Bottom Section */}
+          <div style={{borderTop:"1px solid rgba(108,92,231,.15)",paddingTop:"2rem"}}>
+            <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:"2rem",alignItems:"center",marginBottom:"1.5rem"}}>
+              <div>
+                <p style={{color:"var(--muted)",fontSize:12,lineHeight:1.7}}>
+                  © {new Date().getFullYear()} <span style={{color:"var(--acc2)",fontWeight:600}}>CareerAI</span>. All rights reserved. 
+                </p>
+                <p style={{color:"var(--muted)",fontSize:12,marginTop:4}}>
+                  Powered by AI for smarter career decisions.
+                </p>
+              </div>
+              <div style={{textAlign:"right"}}>
+                <div style={{display:"flex",gap:6,justifyContent:"flex-end",flexWrap:"wrap"}}>
+                  <span style={{display:"inline-flex",alignItems:"center",gap:4,background:"rgba(108,92,231,.1)",color:"var(--acc2)",padding:"4px 10px",borderRadius:20,fontSize:11,fontWeight:600}}>🚀 v1.0</span>
+                  <span style={{display:"inline-flex",alignItems:"center",gap:4,background:"rgba(0,206,201,.1)",color:"var(--teal)",padding:"4px 10px",borderRadius:20,fontSize:11,fontWeight:600}}>✨ AI Powered</span>
+                  <span style={{display:"inline-flex",alignItems:"center",gap:4,background:"rgba(0,184,148,.1)",color:"var(--green)",padding:"4px 10px",borderRadius:20,fontSize:11,fontWeight:600}}>🌍 Global</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </footer>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
+</script>
+</body>
+</html>
